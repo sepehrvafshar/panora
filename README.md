@@ -23,8 +23,9 @@ Ranching Heritage Center (ranchingheritage.org) and KFYO (2020–2021).
 
 If you use Panora, please cite the paper:
 
-> Vaez Afshar, S. (forthcoming). *[Paper title]*. Design and Artificial Intelligence, special issue
-> "Immersive and Intelligent Interaction in XR". DOI: [DOI to be added]
+> Vaez Afshar, S. (forthcoming). *Panora: An Open, Single-File Authoring Tool for Preservable 360° Heritage
+> Games*. Design and Artificial Intelligence, special issue "Immersive and Intelligent Interaction in XR".
+> DOI: under review
 
 Software: Panora v1.0.0, https://github.com/sepehrvafshar/panora (MIT license).
 
