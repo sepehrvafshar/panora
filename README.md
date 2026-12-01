@@ -29,8 +29,11 @@ Ranching Heritage Center (ranchingheritage.org) and KFYO (2020–2021).
   exported games.
 - Keyboard and screen-reader support throughout; checked with axe-core (WCAG 2.2 AA rules) and an end-to-end
   Playwright suite (`npm run figures`, 35 checks).
-- Drag and drop images or a project file onto the editor; a cross-shaped look pad and zoom buttons as an
-  alternative to dragging.
+- Layout: brand and scene name on top, utilities (full screen, theme, accessibility, help) top right, a
+  journey card on the left (progress, objective, points of interest) and one navigation bar at the bottom
+  (turn, starting view, tilt, zoom, motion look) as an alternative to dragging.
+- Scene links show a forward arrow and preview their destination on hover or focus; drag and drop images or
+  a project file onto the editor.
 
 `TECHNICAL.md` and the paper describe **v1.0.0**, the version measured for the paper.
 
