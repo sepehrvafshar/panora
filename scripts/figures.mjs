@@ -34,7 +34,7 @@ async function clickInView(page, title, typeName = "Go to") {
   const btn = page.locator(`#overlay .hs[aria-label^="${typeName}: ${title}"]`);
   await btn.waitFor({ state: "visible" }); await btn.click();
 }
-async function closeDialog(page) { await page.locator("#dlg .acts button").last().click(); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); }
+async function closeDialog(page) { await page.locator("#dlg .x").click(); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); }
 
 // Plays a loaded project to completion as a visitor would: content hotspots via the in-view buttons or the
 // points-of-interest list, scene changes by clicking the link hotspots in the view. Returns number of goals completed.
@@ -167,7 +167,7 @@ console.log("renderer:", M.renderer);
   const anim = async () => page.evaluate(() => getComputedStyle(document.querySelector("#overlay .hs"), "::before").animationName);
   check("reduced motion: hotspot pulse disabled", (await anim()) === "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  check("no reduced-motion preference: hotspot pulse enabled", (await anim()) === "pulse");
+  check("no reduced-motion preference: transitions run", await page.evaluate(() => getComputedStyle(document.getElementById("veil")).transitionDuration !== "0s"));
   await page.emulateMedia({ reducedMotion: "reduce" });
   // display and accessibility settings: every option changes the page, Reset restores defaults
   await page.click("#bA11y"); await page.locator("#pref_theme").waitFor();

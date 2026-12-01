@@ -426,6 +426,25 @@ html.stack body:not(.play) #stage #ctrl.dock{left:50%}
   #stage #ctrl.dock .sep{margin:0 3px}
   #toast{bottom:74px}
 }
+
+/* ---------- hotspot circle: icon always dead centre; no halo, no pulse ring ---------- */
+#overlay .hs{display:grid;place-items:center;place-content:center;gap:0;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#overlay .hs>svg{grid-area:1/1}
+body.play #overlay .hs::before{animation:none}
+#overlay .hs.sel{box-shadow:0 0 0 4px var(--accent),0 6px 18px rgba(0,0,0,.45)}
+.hs .peek img{height:60px}
+/* ---------- popups: header row with a close button in the corner ---------- */
+#dlg .box{padding:20px 22px 22px}
+#dlg .x{position:sticky;top:0;float:right;z-index:2;width:36px;height:36px;min-height:0;padding:0;margin:-6px -8px 4px 12px;border-radius:50%;background:color-mix(in srgb,var(--text) 10%,transparent)}
+@media (hover:hover){#dlg .x:hover{background:color-mix(in srgb,var(--text) 18%,transparent)}}
+#dlg .x svg{width:18px;height:18px}
+#dlg .badge{min-height:24px}
+#dlg h3{clear:none}
+#dlg .acts:empty{display:none}
+#dlg .acts{margin-top:16px}
+#dlg .fb{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent-2) 12%,transparent)}
+#dlg .fb:empty{display:none}
+#dlg img{width:100%;max-height:46vh;object-fit:contain;background:color-mix(in srgb,var(--text) 6%,transparent)}
 </style>
 </head>
 <body>
@@ -924,12 +943,27 @@ const P_ = {   // one consistent icon set: 24-unit grid, 2px round strokes
   up: '<path d="M6.8 14.6L12 9.4l5.2 5.2"/>', down: '<path d="M6.8 9.4L12 14.6l5.2-5.2"/>', left: '<path d="M14.6 6.8L9.4 12l5.2 5.2"/>', right: '<path d="M9.4 6.8l5.2 5.2-5.2 5.2"/>',
   target: '<circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2"/>',
   phone: '<rect x="8" y="3.5" width="8" height="17" rx="2.2"/><path d="M11.2 17.6h1.6"/><path d="M4.6 9a6.4 6.4 0 0 0 0 6M19.4 9a6.4 6.4 0 0 1 0 6"/>',
-  check: '<path d="M5.2 12.6l4.4 4.4 9.2-9.6"/>', menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
+  check: '<path d="M5.2 12.6l4.4 4.4 9.2-9.6"/>', close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
 };
 const svg = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P_[n] || ""}</svg>`;
 const dot = t => `<span class="dot t-${t}" aria-hidden="true">${svg(t)}</span>`;
 const TYPE_NAME = { info: "Information", scene: "Go to", quiz: "Question", clue: "Clue" };
 const isDone = h => found.has(h.id) || solved.has(h.id);
+const previews = new Map(), previewBusy = new Set();
+async function makePreview(dest) {     // crop the destination's starting view (about 100° wide) from its panorama, once
+  if (previewBusy.has(dest.id)) return; previewBusy.add(dest.id);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dest.image; });
+    const W = img.naturalWidth, H = img.naturalHeight, cw = Math.round(W * 100 / 360), ch = Math.min(H, Math.round(cw / 2.6));
+    const cx = ((0.5 + (dest.view?.yaw || 0) / 360) % 1 + 1) % 1 * W;
+    const coverage = dest.vfov || 180, py = Math.max(-coverage / 2, Math.min(coverage / 2, dest.view?.pitch || 0));
+    const cy = Math.max(ch / 2, Math.min(H - ch / 2, (0.5 - py / coverage) * H));
+    const c = document.createElement("canvas"); c.width = 312; c.height = 120; const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+    const sx = cx - cw / 2, sy = cy - ch / 2;
+    for (const off of [0, W, -W]) g.drawImage(img, sx + off, sy, cw, ch, 0, 0, 312, 120);   // wraps across the ±180° seam
+    previews.set(dest.id, c.toDataURL("image/jpeg", .82)); draw();
+  } catch (e) {} finally { previewBusy.delete(dest.id); }
+}
 function placeHotspots() {
   const ov = $("#overlay"), s = scene(); if (!s) { ov.innerHTML = ""; return; }
   const have = new Set(); let n = 0, inView = 0;
@@ -943,8 +977,9 @@ function placeHotspots() {
     }
     const cls = "hs " + h.type + (h.id === selHs && mode === "edit" ? " sel" : "") + (mode === "play" && isDone(h) ? " done" : "");
     if (el.className !== cls) el.className = cls;
-    const dest = h.type === "scene" && h.target ? scene(h.target) : null;
-    const inner = `${svg(h.type)}${dest ? `<span class="peek" aria-hidden="true"><img src="${esc(dest.thumb)}" alt=""><span>${esc(dest.name)}</span></span>` : ""}<span class="tip" aria-hidden="true">${esc(h.title)}</span>`;
+    const dest = h.type === "scene" && h.target ? scene(h.target) : null, pv = dest ? previews.get(dest.id) : null;
+    if (dest && !pv) makePreview(dest);
+    const inner = `${svg(h.type)}${dest ? `<span class="peek" aria-hidden="true"><img src="${esc(pv || dest.thumb)}" alt=""><span>${esc(dest.name)}</span></span>` : ""}<span class="tip" aria-hidden="true">${esc(h.title)}</span>`;
     if (el._inner !== inner) { el.innerHTML = inner; el._inner = inner; el._tw = 0; }
     const al = `${TYPE_NAME[h.type]}: ${h.title}${mode === "play" && isDone(h) ? " (done)" : ""}`;
     if (el._al !== al) { el.setAttribute("aria-label", al); el._al = al; }
@@ -970,8 +1005,9 @@ function dialog(html, { onClose, actions, focus } = {}) {
   const d = $("#dlg"), box = $("#dlgBox");
   const ret = dlgState ? dlgState.ret : document.activeElement;
   if (dlgState) dlgState.closed = true;
-  actions = actions || [{ label: "Close", value: "close" }];
-  box.innerHTML = html + `<p class="acts">${actions.map((a, i) => `<button data-a="${i}" class="${a.primary ? "primary" : ""}">${esc(a.label)}</button>`).join("")}</p>`;
+  actions = (actions || []).filter(a => a.value !== "close");          // closing lives in the corner (×), not at the bottom
+  box.innerHTML = `<button class="x" type="button" aria-label="Close" title="Close (Esc)">${svg("close")}</button>` + html +
+    (actions.length ? `<p class="acts">${actions.map((a, i) => `<button data-a="${i}" class="${a.primary ? "primary" : ""}">${esc(a.label)}</button>`).join("")}</p>` : "");
   const desc = box.querySelector("p:not(.acts):not(.fb)"); if (desc) { desc.id = "dlgDesc"; d.setAttribute("aria-describedby", "dlgDesc"); } else d.removeAttribute("aria-describedby");
   const retId = ret?.dataset?.id, retIn = ret?.closest?.("#poiList,#hsList,#overlay,#scenes")?.id;
   const st = { ret, closed: false };
@@ -985,6 +1021,7 @@ function dialog(html, { onClose, actions, focus } = {}) {
   };
   st.close = close; dlgState = st;
   box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const a = actions[+b.dataset.a]; if (a.onClick) a.onClick(); else close(a.value); });
+  box.querySelector(".x").onclick = () => close("close");
   d.onkeydown = e => {
     if (e.key === "Escape") { e.preventDefault(); close("close"); return; }
     if (e.key === "Tab") { const f = focusables(box); if (!f.length) return; const first = f[0], last = f[f.length - 1];
@@ -993,7 +1030,7 @@ function dialog(html, { onClose, actions, focus } = {}) {
   };
   d.onclick = e => { if (e.target === d) close("close"); };
   d.classList.add("open"); setInert(true); box.scrollTop = 0;
-  ((focus && box.querySelector(focus)) || box.querySelector(".opts button") || box.querySelector("button.primary") || box.querySelector("[data-a]")).focus();
+  ((focus && box.querySelector(focus)) || box.querySelector(".opts button") || box.querySelector("button.primary") || box.querySelector("[data-a]") || box.querySelector(".x")).focus();
   return close;
 }
 function speakable() { return UI.speak && "speechSynthesis" in window; }
@@ -1331,7 +1368,7 @@ function openSettings() {
     ${sw("solid", "Solid panels", "Removes the see-through effect behind panels without changing colours.")}
     <h4 class="grp">Motion</h4>
     ${sw("motion", "Reduce motion", "Turns off all animation: scene transitions, smooth turns, the slow pan behind the introduction and celebration effects. Your device's reduced-motion setting is always respected.")}
-    ${sw("hsanim", "Animate hotspots", "Hotspots pop in when a scene opens and pulse a few times. Turn off if moving targets are distracting.")}
+    ${sw("hsanim", "Animate hotspots", "Hotspots pop in when a scene opens. Turn off if moving targets are distracting.")}
     ${sel("speed", "Look speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], "How far the view turns per arrow key, look button press or drag.")}
     <h4 class="grp">Hotspots and controls</h4>
     ${sw("bighs", "Larger hotspots", "Makes hotspot buttons and their labels bigger and easier to hit.")}
