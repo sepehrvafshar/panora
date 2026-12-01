@@ -119,7 +119,8 @@ play mode. The exported file is therefore the same program as the editor, with i
 server and makes no network requests (checked: 0 requests), and it can be archived as a single file. It
 can be opened from `file://`, e-mail, a USB stick or any static host, and still runs if the web host
 disappears. **Save project** writes the same object as `.panora.json` for further editing; **Open project**
-reads it back. Autosave keeps a copy in the browser's IndexedDB; earlier versions used `localStorage`,
+reads it back. **Open project** also accepts an exported `.html`: it takes the JSON out of `#project-data`, so every
+exported game is also its own editable source. The test reopens an export and gets a byte-identical project. Autosave keeps a copy in the browser's IndexedDB; earlier versions used `localStorage`,
 which is limited to about 5 MB, too small for one panorama.
 
 ## 4. Demo: Trinity Mission (National Ranching Heritage Center)
@@ -261,7 +262,7 @@ For comparison, the published 3DVista export of the same tour (`Ranch Game.zip`)
 contains tiled cube faces at several resolutions, a 2.9 MB player library and audio, so the two are not
 like-for-like (3DVista streams tiles on demand; Panora loads one file).
 
-**Automated checks** (`scripts/figures.mjs`, all 23 passed):
+**Automated checks** (`scripts/figures.mjs`, all 24 passed):
 
 - axe-core 4.14.1 with WCAG 2.0/2.1/2.2 A and AA rules, 0 violations, on five screens: the editor with the
   sample, the editor with the demo and a quiz selected, play mode with the intro dialog, play mode with the
@@ -273,6 +274,7 @@ like-for-like (3DVista streams tiles on demand; Panora loads one file).
 - The demo plays to completion in the editor and again from the exported file (4/4 goals, 5 scenes,
   hotspots reached by clicking in the 360° view and through the list).
 - The export size shown before download equals the downloaded file size, and the export makes 0 network requests.
+- The exported HTML reopens in the editor with an identical project.
 - Phone (390 × 844, touch): the motion button and the collapsible points-of-interest list are present; a
   two-finger pinch-out changes the field of view from 70° to 30°; a simulated 90° turn to the left with
   device orientation turns the view −90.0°.

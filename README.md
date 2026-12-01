@@ -18,3 +18,14 @@ offline, anywhere.
 
 Code: MIT license (see `LICENSE`). Demo photographs © the author; historical facts sourced from the National
 Ranching Heritage Center (ranchingheritage.org) and KFYO (2020–2021).
+
+## Cite / paper
+
+If you use Panora, please cite the paper:
+
+> Vaez Afshar, S. (forthcoming). *[Paper title]*. Design and Artificial Intelligence, special issue
+> "Immersive and Intelligent Interaction in XR". DOI: [DOI to be added]
+
+Software: Panora v1.0.0, https://github.com/sepehrvafshar/panora (MIT license).
+
+![Architecture](docs/architecture.svg)

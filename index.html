@@ -91,7 +91,7 @@ body.play #main{grid-template-columns:1fr}
   <button class="editonly" id="bAddScenes">Add 360° images</button>
   <button class="editonly" id="bNew">New project</button>
   <button class="editonly" id="bOpen">Open project</button>
-  <input id="fOpen" type="file" accept=".json,application/json" hidden>
+  <input id="fOpen" type="file" accept=".json,application/json,.html,text/html" hidden>
   <button class="editonly" id="bSave">Save project</button>
   <button class="editonly primary" id="bExport">Export standalone HTML</button>
 </header>
@@ -650,7 +650,10 @@ function exportBlob() {
 function exportHTML() { confirmDownload("Export standalone HTML", slug() + ".html", exportBlob()); }
 function saveProject() { confirmDownload("Save project", slug() + ".panora.json", new Blob([JSON.stringify(P)], { type: "application/json" })); }
 async function openProject(text) {
-  let p; try { p = JSON.parse(text); } catch (e) { dialog(`<h3 id="dlgTitle">Could not open project</h3><p>The file is not valid JSON.</p>`); return; }
+  // an exported game is its own source: take the project back out of its <script id="project-data">
+  const m = /<script id="project-data" type="application\/json">([\s\S]*?)<\/script>/.exec(text);
+  if (m) text = m[1];
+  let p; try { p = JSON.parse(text); } catch (e) { dialog(`<h3 id="dlgTitle">Could not open project</h3><p>The file is neither a Panora project (JSON) nor a Panora export (HTML).</p>`); return; }
   if (!p || !Array.isArray(p.scenes)) { dialog(`<h3 id="dlgTitle">Could not open project</h3><p>No scenes were found in this file.</p>`); return; }
   P = normalize(p); delete P.playOnly; cur = P.start; found.clear(); solved.clear(); autosave();
   cur ? await goScene(cur) : renderAll();

@@ -149,6 +149,11 @@ console.log("renderer:", M.renderer);
   const exp = await confirmAndDownload(page, `${OUT}/trinity-mission-export.html`);
   check("export size readout equals downloaded file size", shown === exp.bytes, `${MB(shown)} shown, ${MB(exp.bytes)} on disk`);
   M.demoExport = { bytes: exp.bytes };
+  // the export is its own editable source: reopen the .html in the editor and compare with the original project
+  const before = await page.evaluate(() => JSON.stringify(window.Panora.project));
+  await openJson(page, `${OUT}/trinity-mission-export.html`);
+  const after = await page.evaluate(() => JSON.stringify(window.Panora.project));
+  check("exported HTML reopens in the editor with an identical project", before === after, `${(after.length / 1048576).toFixed(2)} MB of project data`);
   await ctx.close();
 }
 
