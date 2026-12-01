@@ -1,0 +1,8 @@
+node_modules/
+photos/
+figures/
+test-output/
+migrated/
+vtp_extracted/
+Ranch Game/
+.DS_Store

@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panora: open 360° heritage storytelling</title>
+<style>
+:root{--bg:#0f1417;--panel:#171e22;--line:#3a464d;--ink:#e8ecee;--muted:#a9b5bb;--accent:#e0a64b;--accent2:#5fb3a6;--danger:#f08a7e;--focus:#ffd27a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:#232c31;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;min-height:32px}
+button:hover{border-color:#5b6b74}
+button:disabled{cursor:default;opacity:.7}
+button.primary{background:var(--accent);color:#1a1205;border-color:var(--accent);font-weight:600}
+button.on{background:var(--accent2);color:#06201c;border-color:var(--accent2)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#gl:focus-visible{outline-offset:-4px}
+input,select,textarea{background:#0f1518;border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+textarea{min-height:70px;resize:vertical}
+label{display:block;color:var(--muted);font-size:12px;margin:8px 0 3px}
+.skip{position:absolute;left:8px;top:-60px;z-index:10;background:var(--accent);color:#1a1205;padding:8px 12px;border-radius:6px;font-weight:600}
+.skip:focus{top:8px}
+#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 10px 0 0;letter-spacing:.3px}
+header h1 span{color:var(--accent)}
+header .sp{flex:1}
+#main{display:grid;grid-template-columns:240px 1fr 300px;min-height:0}
+aside{background:var(--panel);overflow:auto;padding:10px;min-height:0}
+aside.left{border-right:1px solid var(--line)}
+aside.right{border-left:1px solid var(--line)}
+aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:12px 0 6px}
+.scene{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px;border:1px solid transparent;cursor:pointer;width:100%;text-align:left;background:none}
+.scene img{width:64px;height:32px;object-fit:cover;border-radius:3px;background:#000;flex:none}
+.scene.cur{border-color:var(--accent);background:#1f272b}
+.scene small{color:var(--muted);display:block}
+.hslist button{display:block;width:100%;text-align:left;margin:3px 0;background:#1b2327}
+.hslist button.on{background:#24403b;border-color:var(--accent2);color:var(--ink)}
+#stage{position:relative;min-height:0;overflow:hidden;background:#000}
+#gl{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#gl.adding{cursor:crosshair}
+#overlay{position:absolute;inset:0;pointer-events:none}
+.hs{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;width:36px;height:36px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-weight:700;font-size:15px;box-shadow:0 2px 10px #0009;cursor:pointer;padding:0;color:#111;min-height:0}
+.hs::before{content:attr(data-icon);content:attr(data-icon) / ""}
+.hs.info{background:#f3e2b8}.hs.scene{background:#9fd8ce}.hs.quiz{background:#c9b8f3}.hs.clue{background:var(--accent)}
+.hs.done::after{content:"✓";position:absolute;right:-7px;top:-7px;width:18px;height:18px;border-radius:50%;background:#0b5d3b;color:#fff;font-size:11px;display:grid;place-items:center;border:1px solid #fff}
+.hs.sel{outline:3px solid #fff;outline-offset:3px}
+.hs .tip{position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#000d;color:#fff;font-weight:500;font-size:12px;padding:2px 6px;border-radius:4px;pointer-events:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #fffa,0 2px 10px #0009}70%{box-shadow:0 0 0 12px #fff0,0 2px 10px #0009}100%{box-shadow:0 0 0 0 #fff0,0 2px 10px #0009}}
+body.play .hs:not(.done){animation:pulse 2.2s ease-out infinite}
+#hud{position:absolute;left:12px;top:12px;background:#000c;padding:8px 12px;border-radius:8px;max-width:60%;pointer-events:auto}
+#hud .obj{font-size:13px}#hud .prog{font-weight:700;color:var(--accent)}
+#hint{position:absolute;right:12px;bottom:12px;background:#000c;padding:6px 10px;border-radius:8px;font-size:12px;color:#dde4e7}
+#bGyro{position:absolute;left:12px;bottom:12px}
+#busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;border:1px solid var(--line);border-radius:10px;padding:14px 18px;min-width:280px;max-width:90%;text-align:center}
+#busy[hidden]{display:none}
+#busy progress{width:100%;margin-top:8px;accent-color:var(--accent)}
+#dlg{position:absolute;inset:0;background:#000b;display:none;place-items:center;padding:20px}
+#dlg.open{display:grid}
+#dlg .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:560px;width:100%;max-height:85%;overflow:auto;padding:18px}
+#dlg h3{margin:0 0 8px}
+#dlg img{max-width:100%;max-height:50vh;border-radius:6px;margin:8px 0;display:block}
+#dlg .opts button{display:block;width:100%;text-align:left;margin:6px 0}
+#dlg .opts button.right{background:#0b5d3b;border-color:#3fb37f;color:#fff}
+#dlg .fb{margin-top:8px;font-weight:600}
+#dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin:14px 0 0}
+#dlg table{border-collapse:collapse;width:100%;font-size:13px}#dlg td,#dlg th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}#dlg td.n{text-align:right;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:6px}.row>*{flex:1}
+.muted{color:var(--muted);font-size:12px}
+.empty{padding:20px;color:var(--muted)}
+body.play aside, body.play .editonly{display:none!important}
+body.play #main{grid-template-columns:1fr}
+@media (max-width:900px){#main{grid-template-columns:1fr}aside{max-height:30vh}#hud{max-width:calc(100% - 24px)}#stage #poi{top:auto;bottom:60px;max-width:75%;max-height:50%}}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#poi{position:absolute;right:12px;top:12px;background:#000c;border-radius:8px;padding:8px;max-width:240px;max-height:calc(100% - 70px);overflow:auto;pointer-events:auto;display:none}
+#poi summary{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;cursor:pointer;min-height:24px;padding:2px 0}
+#poi button{display:block;width:100%;text-align:left;margin:3px 0;background:#1b2327;font-size:12px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#gl">Skip to 360° view</a>
+<div id="app">
+<header>
+  <h1><span>Panora</span> · 360° heritage storytelling</h1>
+  <button id="bEdit" class="on" aria-pressed="true">Edit</button>
+  <button id="bPlay" aria-pressed="false">Play</button>
+  <span class="sp"></span>
+  <input id="fScenes" type="file" accept="image/*" multiple hidden>
+  <button class="editonly" id="bAddScenes">Add 360° images</button>
+  <button class="editonly" id="bNew">New project</button>
+  <button class="editonly" id="bOpen">Open project</button>
+  <input id="fOpen" type="file" accept=".json,application/json" hidden>
+  <button class="editonly" id="bSave">Save project</button>
+  <button class="editonly primary" id="bExport">Export standalone HTML</button>
+</header>
+<div id="main">
+  <aside class="left" aria-label="Project and scenes">
+    <h2>Project</h2>
+    <label for="pTitle">Title</label><input id="pTitle">
+    <label for="pIntro">Introduction</label><textarea id="pIntro"></textarea>
+    <label for="pObj">Objective (shown in play mode)</label><input id="pObj">
+    <label for="pEnd">Completion message</label><textarea id="pEnd"></textarea>
+    <label for="pCredits">Credits and license</label><textarea id="pCredits"></textarea>
+    <label for="pRes">Image width on import</label>
+    <select id="pRes"><option value="4096">4096 px (smallest files)</option><option value="6144">6144 px</option><option value="8192">8192 px (most detail)</option></select>
+    <p class="muted" id="pSize"></p>
+    <h2>Scenes</h2>
+    <div id="scenes"></div>
+    <p class="muted">Equirectangular images (2:1) or partial panoramas (e.g. a phone's panorama mode); the vertical coverage of wider images is detected on import. Large images are resized to the width above and to the device's texture limit.</p>
+    <p class="muted" id="saveState" aria-live="off"></p>
+  </aside>
+  <div id="stage">
+    <canvas id="gl" role="application" aria-roledescription="360° viewer" aria-label="360 degree view. Drag, or use the arrow keys, to look around; plus and minus to zoom." tabindex="0"></canvas>
+    <div id="overlay"></div>
+    <div id="hud"><div class="obj" id="hudObj"></div><div class="prog" id="hudProg" aria-live="polite"></div></div>
+    <nav id="poi" aria-label="Points of interest"><details id="poiD" open><summary id="poiH">Points of interest</summary><div id="poiList"></div></details></nav>
+    <div id="hint" class="editonly">Drag to look · pinch or +/− to zoom · <b>Add hotspot</b>, then click in the view</div>
+    <button id="bGyro" hidden aria-pressed="false">Look around by moving the phone</button>
+    <div id="busy" role="status" aria-live="polite" hidden><div id="busyText"></div><progress id="busyBar" max="1"></progress></div>
+    <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><div class="box" id="dlgBox"></div></div>
+  </div>
+  <aside class="right" aria-label="Scene and hotspot settings">
+    <h2>Scene</h2>
+    <div id="sceneForm"></div>
+    <h2>Hotspots</h2>
+    <div class="row"><button id="bAddHs" aria-pressed="false">Add hotspot</button><button id="bAddCenter">Add at view center</button></div>
+    <div class="hslist" id="hsList"></div>
+    <h2>Selected hotspot</h2>
+    <div id="hsForm"><p class="empty">Select or add a hotspot.</p></div>
+  </aside>
+</div>
+</div>
+<div id="announce" class="sr" aria-live="polite"></div>
+<script id="project-data" type="application/json">null</script>
+<script>
+"use strict";
+/* Panora — single-file, dependency-free 360° storytelling editor and player. MIT license. */
+const SOURCE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const VERSION = 2;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const para = s => esc(s).replace(/\n/g, "<br>");
+const uid = () => Math.random().toString(36).slice(2, 9);
+const DEG = Math.PI / 180;
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MB = n => (n / 1048576).toFixed(n < 10485760 ? 2 : 1) + " MB";
+
+/* ---------------- state ---------------- */
+let P = null;
+let cur = null, selHs = null, adding = false, mode = "edit";
+let found = new Set();          // clue ids collected in play mode
+let solved = new Set();         // quiz ids answered correctly
+const view = { yaw: 0, pitch: 0, fov: 75 };
+
+const HS_DEFAULT = () => ({ id: uid(), type: "info", title: "", body: "", yaw: 0, pitch: 0, image: "", alt: "", target: "", question: "", options: ["", ""], correct: 0, feedback: "" });
+function normalize(p) {
+  p = Object.assign({ title: "", intro: "", objective: "", completion: "", credits: "", start: null, importWidth: 6144, scenes: [] }, p || {});
+  p.version = VERSION;
+  p.scenes = (Array.isArray(p.scenes) ? p.scenes : []).filter(s => s && s.image).map(s => ({
+    ...s, id: s.id || uid(), name: s.name || "Scene", caption: s.caption || "", thumb: s.thumb || s.image,
+    vfov: Math.max(10, Math.min(180, +s.vfov || 180)),
+    view: Object.assign({ yaw: 0, pitch: 0, fov: 75 }, s.view || {}),
+    hotspots: (Array.isArray(s.hotspots) ? s.hotspots : []).map(h => {
+      const o = Object.assign(HS_DEFAULT(), h); o.yaw = +o.yaw || 0; o.pitch = +o.pitch || 0;
+      if (!Array.isArray(o.options) || o.options.length < 2) o.options = ["", ""];
+      return o;
+    })
+  }));
+  const ids = new Set(p.scenes.map(s => s.id));
+  if (!ids.has(p.start)) p.start = p.scenes[0]?.id || null;
+  return p;
+}
+
+/* ---------------- WebGL renderer (full or partial equirectangular, no dependencies) ---------------- */
+const cv = $("#gl");
+const gl = cv.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+const MAXTEX = gl ? Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE)) : 4096;
+let prog, uni = {}, tex = null, texReady = false;
+function initGL() {
+  if (!gl) { $("#stage").insertAdjacentHTML("beforeend", '<p class="empty" style="position:absolute;top:40%;width:100%;text-align:center">WebGL 2 is not available in this browser.</p>'); return; }
+  const vs = `#version 300 es
+  in vec2 p; out vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }`;
+  const fs = `#version 300 es
+  precision highp float; in vec2 v; out vec4 o;
+  uniform sampler2D t; uniform float yaw, pitch, tanh, aspect, vcov;
+  const float PI=3.14159265359;
+  void main(){
+    vec3 d = normalize(vec3(v.x*tanh*aspect, v.y*tanh, -1.0));
+    float cp=cos(pitch), sp=sin(pitch);
+    d = vec3(d.x, d.y*cp - d.z*sp, d.y*sp + d.z*cp);
+    float cy=cos(yaw), sy=sin(yaw);
+    d = vec3(d.x*cy - d.z*sy, d.y, d.x*sy + d.z*cy);
+    float lon = atan(d.x, -d.z), lat = asin(clamp(d.y,-1.,1.));
+    float u = 0.5 + lon/(2.*PI), h = 0.5*vcov;
+    if (abs(lat) > h) {                         // outside a partial panorama: smear the edge row and fade out
+      float k = (abs(lat)-h) / max(PI*0.5-h, 1e-3);
+      vec3 edge = texture(t, vec2(u, lat > 0. ? 0.002 : 0.998)).rgb;
+      o = vec4(mix(edge*0.55, vec3(0.06,0.07,0.08), clamp(k*1.6,0.,1.)), 1.);
+    } else o = texture(t, vec2(u, 0.5 - lat/vcov));
+  }`;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ["yaw", "pitch", "tanh", "aspect", "vcov"]) uni[n] = gl.getUniformLocation(prog, n);
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);          // seamless at ±180°
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+const imgCache = new Map();
+function loadImg(src) {
+  if (imgCache.has(src)) return imgCache.get(src);
+  const p = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Could not decode image")); i.src = src; });
+  imgCache.set(src, p); p.catch(() => imgCache.delete(src)); return p;
+}
+async function setTexture(src) {
+  if (!gl) return;
+  const t = setTimeout(() => busy("Loading scene…"), 150);
+  try {
+    const img = await loadImg(src);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    texReady = true; draw();
+  } finally { clearTimeout(t); busy(null); }
+}
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.max(1, r.width * dpr | 0); cv.height = Math.max(1, r.height * dpr | 0); draw();
+}
+function draw() {
+  if (gl && prog) {
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform1f(uni.yaw, view.yaw * DEG); gl.uniform1f(uni.pitch, view.pitch * DEG);
+    gl.uniform1f(uni.tanh, Math.tan(view.fov * DEG / 2)); gl.uniform1f(uni.aspect, cv.width / cv.height);
+    gl.uniform1f(uni.vcov, (scene()?.vfov || 180) * DEG);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  placeHotspots();
+}
+
+/* ---------------- view limits ---------------- */
+const coverage = () => scene()?.vfov || 180;
+const pitchLimit = () => coverage() >= 179 ? 89 : Math.max(0, coverage() / 2 - 8);
+const fovMax = () => coverage() >= 179 ? 100 : Math.min(100, coverage() + 20);
+function clampView() {
+  view.yaw = ((view.yaw + 540) % 360) - 180;
+  const L = pitchLimit(); view.pitch = Math.max(-L, Math.min(L, view.pitch));
+  view.fov = Math.max(30, Math.min(fovMax(), view.fov));
+}
+
+/* ---------------- geometry: screen <-> sphere ---------------- */
+function screenToYP(clientX, clientY) {
+  const r = cv.getBoundingClientRect();
+  const x = ((clientX - r.left) / r.width) * 2 - 1, y = -(((clientY - r.top) / r.height) * 2 - 1);
+  const t = Math.tan(view.fov * DEG / 2), a = r.width / r.height;
+  let d = [x * t * a, y * t, -1]; const n = Math.hypot(...d); d = d.map(c => c / n);
+  const p = view.pitch * DEG, w = view.yaw * DEG;
+  d = [d[0], d[1] * Math.cos(p) - d[2] * Math.sin(p), d[1] * Math.sin(p) + d[2] * Math.cos(p)];
+  d = [d[0] * Math.cos(w) - d[2] * Math.sin(w), d[1], d[0] * Math.sin(w) + d[2] * Math.cos(w)];
+  return { yaw: Math.atan2(d[0], -d[2]) / DEG, pitch: Math.asin(d[1]) / DEG };
+}
+function ypToScreen(yaw, pitch) {
+  const Y = yaw * DEG, Pp = pitch * DEG;
+  let d = [Math.sin(Y) * Math.cos(Pp), Math.sin(Pp), -Math.cos(Y) * Math.cos(Pp)];
+  const w = -view.yaw * DEG, p = -view.pitch * DEG;
+  d = [d[0] * Math.cos(w) - d[2] * Math.sin(w), d[1], d[0] * Math.sin(w) + d[2] * Math.cos(w)];
+  d = [d[0], d[1] * Math.cos(p) - d[2] * Math.sin(p), d[1] * Math.sin(p) + d[2] * Math.cos(p)];
+  if (d[2] > -0.05) return null;
+  const r = cv.getBoundingClientRect(), t = Math.tan(view.fov * DEG / 2), a = r.width / r.height;
+  const x = (d[0] / -d[2]) / (t * a), y = (d[1] / -d[2]) / t;
+  if (Math.abs(x) > 1.05 || Math.abs(y) > 1.05) return null;
+  return { x: (x + 1) / 2 * r.width, y: (1 - y) / 2 * r.height };
+}
+
+/* ---------------- navigation input: drag, pinch, wheel, keys, device motion ---------------- */
+const pointers = new Map();
+let drag = null, pinch = null;
+cv.addEventListener("pointerdown", e => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); cancelAnim();
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, fov: view.fov }; drag = null;
+  } else if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
+});
+cv.addEventListener("pointermove", e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()]; view.fov = pinch.fov * pinch.d / (Math.hypot(a.x - b.x, a.y - b.y) || 1);
+    clampView(); draw(); return;
+  }
+  if (!drag) return;
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
+  const k = view.fov / cv.getBoundingClientRect().height, dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
+  drag.lx = e.clientX; drag.ly = e.clientY;
+  if (gyro.on) gyro.offset -= dx * k; else { view.yaw -= dx * k; view.pitch += dy * k; }
+  clampView(); draw();
+});
+function endPointer(e) {
+  if (!pointers.delete(e.pointerId)) return;
+  if (pinch) { if (pointers.size < 2) { pinch = null; drag = null; } saveCamera(); return; }
+  const d = drag; drag = null;
+  if (e.type === "pointerup" && d && !d.moved && adding && mode === "edit") addHotspotAt(screenToYP(e.clientX, e.clientY));
+  saveCamera();
+}
+cv.addEventListener("pointerup", endPointer); cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("wheel", e => { e.preventDefault(); cancelAnim(); view.fov += e.deltaY * 0.05; clampView(); draw(); }, { passive: false });
+cv.addEventListener("keydown", e => {
+  const s = 5; let h = true;
+  if (e.key === "ArrowLeft") view.yaw -= s; else if (e.key === "ArrowRight") view.yaw += s;
+  else if (e.key === "ArrowUp") view.pitch += s; else if (e.key === "ArrowDown") view.pitch -= s;
+  else if (e.key === "+" || e.key === "=") view.fov -= 5; else if (e.key === "-" || e.key === "_") view.fov += 5;
+  else h = false;
+  if (h) { e.preventDefault(); cancelAnim(); clampView(); draw(); saveCamera(); }
+});
+let camT = null;
+function saveCamera() {
+  clearTimeout(camT);
+  camT = setTimeout(() => { const s = scene(); if (s && mode === "edit") { s.view = { yaw: +view.yaw.toFixed(1), pitch: +view.pitch.toFixed(1), fov: +view.fov.toFixed(0) }; autosave(); } }, 250);
+}
+
+/* smooth "look at" that respects prefers-reduced-motion */
+let anim = 0;
+function cancelAnim() { cancelAnimationFrame(anim); anim = 0; }
+function lookAt(h) {
+  if (!h) return; cancelAnim();
+  const to = { yaw: h.yaw, pitch: h.pitch };
+  if (reducedMotion() || gyro.on) { view.yaw = to.yaw; view.pitch = to.pitch; clampView(); draw(); return; }
+  const from = { yaw: view.yaw, pitch: view.pitch }, dy = ((to.yaw - from.yaw + 540) % 360) - 180, t0 = performance.now(), D = 450;
+  const step = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    view.yaw = from.yaw + dy * e; view.pitch = from.pitch + (to.pitch - from.pitch) * e; clampView(); draw();
+    anim = k < 1 ? requestAnimationFrame(step) : 0; };
+  anim = requestAnimationFrame(step);
+}
+
+/* optional device-motion look-around (opt-in; iOS asks for permission) */
+const gyro = { on: false, offset: 0, base: null };
+function deviceForward(a, b, g) {           // W3C deviceorientation (Z-X'-Y'') -> back-camera direction in east/north/up
+  const ca = Math.cos(a * DEG), sa = Math.sin(a * DEG), cb = Math.cos(b * DEG), sb = Math.sin(b * DEG), cg = Math.cos(g * DEG), sg = Math.sin(g * DEG);
+  const fx = -ca * sg - sa * sb * cg, fy = -sa * sg + ca * sb * cg, fz = -cb * cg;
+  return { heading: Math.atan2(fx, fy) / DEG, elev: Math.asin(Math.max(-1, Math.min(1, fz))) / DEG };
+}
+function onOrient(e) {
+  if (!gyro.on || e.alpha == null) return;
+  const f = deviceForward(e.alpha, e.beta, e.gamma);
+  if (gyro.base == null) gyro.base = f.heading - view.yaw;
+  view.yaw = f.heading - gyro.base + gyro.offset; view.pitch = f.elev; clampView(); draw();
+}
+async function toggleGyro() {
+  const b = $("#bGyro");
+  if (gyro.on) { gyro.on = false; removeEventListener("deviceorientation", onOrient); }
+  else {
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === "function" && await DeviceOrientationEvent.requestPermission() !== "granted") { announce("Motion access was not granted. You can still drag to look around."); return; }
+      gyro.on = true; gyro.base = null; gyro.offset = 0; addEventListener("deviceorientation", onOrient);
+    } catch (err) { announce("Device motion is not available."); return; }
+  }
+  b.setAttribute("aria-pressed", gyro.on); b.classList.toggle("on", gyro.on);
+  b.textContent = gyro.on ? "Motion look: on (tap to stop)" : "Look around by moving the phone";
+}
+if ("DeviceOrientationEvent" in window && (matchMedia("(pointer: coarse)").matches || /[?&]gyro=1/.test(location.search))) $("#bGyro").hidden = false;
+$("#bGyro").onclick = toggleGyro;
+
+/* ---------------- busy / progress indicator ---------------- */
+function busy(text, frac) {
+  const b = $("#busy");
+  if (text == null) { b.hidden = true; return; }
+  b.hidden = false; $("#busyText").textContent = text;
+  const bar = $("#busyBar"); if (frac == null) bar.removeAttribute("value"); else bar.value = frac;
+}
+
+/* ---------------- scenes ---------------- */
+const scene = (id = cur) => P?.scenes.find(s => s.id === id);
+async function fileToScene(file, onStage = () => {}) {
+  onStage("decoding", 0);
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url); await img.decode?.().catch(() => {});
+    const W = img.naturalWidth, H = img.naturalHeight, ratio = W / H;
+    const vfov = ratio > 2.02 ? Math.round(360 / ratio * 10) / 10 : 180;          // partial panorama: vertical coverage from aspect ratio
+    const w = Math.min(W, MAXTEX, +P.importWidth || 6144), h = Math.min(MAXTEX, Math.round(ratio > 2.02 ? w / ratio : w / 2));
+    onStage("resizing", 0.35); await nextFrame();
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, h);
+    onStage("encoding", 0.65); await nextFrame();
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+    const t = document.createElement("canvas"); t.width = 128; t.height = ratio > 2.02 ? Math.max(16, Math.round(128 / ratio)) : 64;
+    t.getContext("2d").drawImage(img, 0, 0, t.width, t.height);
+    onStage("done", 1);
+    return { id: uid(), name: file.name.replace(/\.[^.]+$/, ""), image: data, thumb: t.toDataURL("image/jpeg", 0.7), caption: "", vfov,
+             source: { file: file.name, width: W, height: H }, view: { yaw: 0, pitch: 0, fov: Math.min(75, vfov) }, hotspots: [] };
+  } finally { URL.revokeObjectURL(url); imgCache.delete(url); }
+}
+async function importFiles(files) {
+  files = [...files]; let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    try {
+      const s = await fileToScene(f, (stage, k) => busy(`Importing ${i + 1} of ${files.length}: ${f.name} (${MB(f.size)}) — ${stage}`, (i + k) / files.length));
+      P.scenes.push(s); if (!P.start) P.start = s.id; if (!cur) cur = s.id; ok++;
+    } catch (err) { announce(`Could not import ${f.name}.`); }
+  }
+  busy(null); autosave(); if (cur) await goScene(cur); else renderAll();
+  announce(`Imported ${ok} of ${files.length} image${files.length === 1 ? "" : "s"}.`);
+}
+async function goScene(id, keepView) {
+  const s = scene(id); if (!s) return; cur = id; selHs = null; cancelAnim();
+  if (!keepView) { Object.assign(view, s.view || { yaw: 0, pitch: 0, fov: 75 }); clampView(); }
+  if (gyro.on) gyro.base = null;
+  await setTexture(s.image); renderAll();
+  if (mode === "play") announce(s.name + (s.caption ? ". " + s.caption : ""));
+}
+function announce(t) { const a = $("#announce"); a.textContent = ""; setTimeout(() => a.textContent = t, 30); }
+
+/* ---------------- hotspots ---------------- */
+function addHotspotAt(yp) {
+  const s = scene(); if (!s) return;
+  const h = Object.assign(HS_DEFAULT(), { title: "New point", yaw: +yp.yaw.toFixed(2), pitch: +yp.pitch.toFixed(2) });
+  s.hotspots.push(h); selHs = h.id; setAdding(false);
+  autosave(); renderAll(); $("#hTitle")?.focus(); $("#hTitle")?.select();
+}
+function setAdding(on) { adding = on; const b = $("#bAddHs"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); cv.classList.toggle("adding", on); }
+const ICON = { info: "i", scene: "➜", quiz: "?", clue: "★" };
+const TYPE_NAME = { info: "Information", scene: "Go to", quiz: "Question", clue: "Clue" };
+const isDone = h => found.has(h.id) || solved.has(h.id);
+function placeHotspots() {
+  const ov = $("#overlay"), s = scene(); if (!s) { ov.innerHTML = ""; return; }
+  const have = new Set();
+  for (const h of s.hotspots) {
+    let el = ov.querySelector(`[data-id="${h.id}"]`);
+    if (!el) {
+      el = document.createElement("button"); el.dataset.id = h.id;
+      el.addEventListener("click", ev => { ev.stopPropagation(); const hh = scene()?.hotspots.find(x => x.id === el.dataset.id); if (!hh) return;
+        if (mode === "edit") { selHs = hh.id; renderAll(); } else openHotspot(hh); });
+      ov.append(el);
+    }
+    const cls = "hs " + h.type + (h.id === selHs && mode === "edit" ? " sel" : "") + (mode === "play" && isDone(h) ? " done" : "");
+    if (el.className !== cls) el.className = cls;
+    const inner = `<span class="tip" aria-hidden="true">${esc(h.title)}</span>`;
+    el.dataset.icon = ICON[h.type];
+    if (el._inner !== inner) { el.innerHTML = inner; el._inner = inner; }
+    el.setAttribute("aria-label", `${TYPE_NAME[h.type]}: ${h.title}${mode === "play" && isDone(h) ? " (done)" : ""}`);
+    const p = ypToScreen(h.yaw, h.pitch);
+    if (p) { el.style.display = ""; el.style.left = p.x + "px"; el.style.top = p.y + "px"; } else el.style.display = "none";
+    have.add(h.id);
+  }
+  ov.querySelectorAll(".hs").forEach(el => { if (!have.has(el.dataset.id)) el.remove(); });
+}
+
+/* ---------------- dialogs: focus trap, inert background, focus return ---------------- */
+let dlgState = null;
+function setInert(on) { document.querySelectorAll("header, aside, .skip, #stage > :not(#dlg)").forEach(el => { el.inert = on; }); }
+function focusables(root) { return [...root.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null); }
+function dialog(html, { onClose, actions } = {}) {
+  const d = $("#dlg"), box = $("#dlgBox");
+  const ret = dlgState ? dlgState.ret : document.activeElement;
+  if (dlgState) dlgState.closed = true;
+  actions = actions || [{ label: "Close", value: "close" }];
+  box.innerHTML = html + `<p class="acts">${actions.map((a, i) => `<button data-a="${i}" class="${a.primary ? "primary" : ""}">${esc(a.label)}</button>`).join("")}</p>`;
+  const st = { ret, closed: false };
+  const close = value => {
+    if (st.closed) return; st.closed = true; dlgState = null;
+    d.classList.remove("open"); setInert(false);
+    (ret && ret !== document.body && ret.isConnected && !ret.closest("#dlg") ? ret : cv).focus({ preventScroll: true });
+    updateHud(); placeHotspots(); onClose && onClose(value);
+  };
+  st.close = close; dlgState = st;
+  box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => close(actions[+b.dataset.a].value));
+  d.onkeydown = e => {
+    if (e.key === "Escape") { e.preventDefault(); close("close"); return; }
+    if (e.key === "Tab") { const f = focusables(box); if (!f.length) return; const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+  };
+  d.onclick = e => { if (e.target === d) close("close"); };
+  d.classList.add("open"); setInert(true); box.scrollTop = 0;
+  (box.querySelector(".opts button") || box.querySelector("button.primary") || box.querySelector("[data-a]")).focus();
+  return close;
+}
+function media(h) { return h.image ? `<img src="${esc(h.image)}" alt="${esc(h.alt)}">` : ""; }
+
+/* ---------------- play mode ---------------- */
+const goals = () => P.scenes.flatMap(s => s.hotspots.filter(h => h.type === "clue" || h.type === "quiz"));
+const clueTotal = () => goals().length;
+const progress = () => goals().filter(isDone).length;
+function openHotspot(h) {
+  if (h.type === "scene") { if (h.target) goScene(h.target); return; }
+  if (h.type === "info") { dialog(`<h3 id="dlgTitle">${esc(h.title)}</h3>${media(h)}<p>${para(h.body)}</p>`); return; }
+  if (h.type === "clue") {
+    const first = !found.has(h.id); found.add(h.id);
+    dialog(`<h3 id="dlgTitle">★ ${esc(h.title)}</h3>${media(h)}<p>${para(h.body)}</p><p class="fb">${first ? "Clue recorded." : "You already found this clue."} Progress: ${progress()} / ${clueTotal()}</p>`, { onClose: checkEnd });
+    if (first) announce(`Clue recorded. Progress ${progress()} of ${clueTotal()}.`);
+    return;
+  }
+  if (h.type === "quiz") {
+    const done = solved.has(h.id);
+    const opts = h.options.map((o, i) => `<button data-i="${i}" ${done ? "disabled" : ""} class="${done && i === +h.correct ? "right" : ""}">${esc(o)}</button>`).join("");
+    dialog(`<h3 id="dlgTitle">${esc(h.title)}</h3>${media(h)}<p>${para(h.question)}</p><div class="opts" role="group" aria-label="Answer options">${opts}</div><p class="fb" id="fb" aria-live="assertive">${done ? "Answered. " + esc(h.feedback) : ""}</p>`, { onClose: checkEnd });
+    $("#dlgBox").querySelectorAll(".opts button").forEach(b => b.onclick = () => {
+      const ok = +b.dataset.i === +h.correct;
+      $("#fb").textContent = ok ? "Correct. " + (h.feedback || "") : "Not quite. Look again and try another answer.";
+      if (ok) { solved.add(h.id); b.classList.add("right"); $("#dlgBox").querySelectorAll(".opts button").forEach(x => x.disabled = true); $("#dlgBox [data-a]").focus(); updateHud(); }
+    });
+  }
+}
+let completedShown = false;
+function checkEnd() {
+  if (clueTotal() && progress() >= clueTotal() && !completedShown) {
+    completedShown = true;
+    dialog(`<h3 id="dlgTitle">Complete</h3><p>${para(P.completion || "You found everything.")}</p>${P.credits ? `<p class="muted">${para(P.credits)}</p>` : ""}`);
+  }
+}
+function updateHud() {
+  const hud = $("#hud");
+  if (mode !== "play") { hud.style.display = "none"; return; }
+  hud.style.display = ""; $("#hudObj").textContent = P.objective || P.title || "";
+  const t = clueTotal() ? `Progress: ${progress()} / ${clueTotal()}` : "";
+  if ($("#hudProg").textContent !== t) $("#hudProg").textContent = t;
+  const s = scene(), list = $("#poiList");
+  const html = s ? s.hotspots.map(h => `<button data-id="${h.id}">${ICON[h.type]} ${esc(h.title)}${isDone(h) ? ' <span aria-label="done">✓</span>' : ""}</button>`).join("") : "";
+  if (list._html !== html) {
+    const hadFocus = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    list.innerHTML = html; list._html = html;
+    list.querySelectorAll("button").forEach(b => b.onclick = () => { const h = scene().hotspots.find(x => x.id === b.dataset.id); lookAt(h); openHotspot(h); });
+    if (hadFocus) list.querySelector(`[data-id="${hadFocus}"]`)?.focus();
+  }
+  $("#poi").style.display = mode === "play" && s && s.hotspots.length ? "block" : "none";
+  $("#poiH").textContent = `Points of interest (${s ? s.hotspots.length : 0})`;
+}
+
+/* ---------------- editor panels ---------------- */
+const PROJECT_FIELDS = [["title", "pTitle"], ["intro", "pIntro"], ["objective", "pObj"], ["completion", "pEnd"], ["credits", "pCredits"]];
+function renderAll() {
+  for (const [k, id] of PROJECT_FIELDS) { const el = $("#" + id); if (document.activeElement !== el) el.value = P[k] || ""; }
+  $("#pRes").value = String([4096, 6144, 8192].includes(+P.importWidth) ? +P.importWidth : 6144);
+  $("#scenes").innerHTML = P.scenes.length ? P.scenes.map(s => `<button class="scene ${s.id === cur ? "cur" : ""}" data-id="${s.id}" ${s.id === cur ? 'aria-current="true"' : ""}><img src="${esc(s.thumb)}" alt=""><span>${esc(s.name)}<small>${s.hotspots.length} hotspots${s.vfov < 180 ? ` · ${Math.round(s.vfov)}° tall` : ""}${P.start === s.id ? " · start" : ""}</small></span></button>`).join("")
+    : '<p class="empty">No scenes yet. Add 360° images.</p>';
+  $("#scenes").querySelectorAll(".scene").forEach(b => b.onclick = () => goScene(b.dataset.id));
+  const s = scene();
+  $("#sceneForm").innerHTML = s ? `<label for="sName">Name</label><input id="sName" value="${esc(s.name)}">
+    <label for="sCap">Caption / description (read aloud for screen readers)</label><textarea id="sCap">${esc(s.caption)}</textarea>
+    <label for="sV">Vertical coverage (degrees; 180 = full sphere)</label><input id="sV" type="number" min="10" max="180" step="0.1" value="${s.vfov}">
+    <div class="row" style="margin-top:8px"><button id="sStart">${P.start === s.id ? "Start scene ✓" : "Set as start"}</button><button id="sDel" style="color:var(--danger)">Delete scene</button></div>
+    <p class="muted">The current view direction is saved as this scene's starting view.</p>` : '<p class="empty">No scene selected.</p>';
+  if (s) {
+    $("#sName").oninput = e => { s.name = e.target.value; autosave(); renderLists(); };
+    $("#sCap").oninput = e => { s.caption = e.target.value; autosave(); };
+    $("#sV").onchange = e => { s.vfov = Math.max(10, Math.min(180, +e.target.value || 180)); clampView(); draw(); autosave(); };
+    $("#sStart").onclick = () => { P.start = s.id; autosave(); renderAll(); $("#sStart").focus(); };
+    $("#sDel").onclick = () => { if (!confirmInline("sDel")) return; P.scenes = P.scenes.filter(x => x !== s); if (P.start === s.id) P.start = P.scenes[0]?.id || null; cur = P.scenes[0]?.id || null; autosave(); cur ? goScene(cur) : renderAll(); };
+  }
+  renderLists(); renderHsForm(); updateHud(); updateSize(); placeHotspots();
+}
+function confirmInline(id) { const b = $("#" + id); if (b.dataset.armed) return true; b.dataset.armed = 1; const t = b.textContent; b.textContent = "Click again to confirm"; announce("Press again to confirm deletion."); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; } }, 3000); return false; }
+function renderLists() {
+  const s = scene();
+  $("#hsList").innerHTML = s && s.hotspots.length ? s.hotspots.map(h => `<button data-id="${h.id}" ${h.id === selHs ? 'class="on" aria-current="true"' : ""}>${ICON[h.type]} ${esc(h.title)} <span class="muted">(${h.type})</span></button>`).join("") : '<p class="muted">No hotspots in this scene.</p>';
+  $("#hsList").querySelectorAll("button").forEach(b => b.onclick = () => { selHs = b.dataset.id; lookAt(scene().hotspots.find(h => h.id === selHs)); renderAll(); $(`#hsList [data-id="${selHs}"]`)?.focus(); });
+  $("#scenes").querySelectorAll(".scene span").forEach((sp, i) => { const sc = P.scenes[i]; if (sc) sp.firstChild.textContent = sc.name; });
+}
+function renderHsForm() {
+  const s = scene(), h = s && s.hotspots.find(x => x.id === selHs);
+  const f = $("#hsForm");
+  if (!h) { f.innerHTML = '<p class="empty">Select or add a hotspot.</p>'; return; }
+  const sceneOpts = P.scenes.filter(x => x !== s).map(x => `<option value="${x.id}" ${h.target === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  f.innerHTML = `<label for="hType">Type</label><select id="hType">
+      ${["info", "clue", "quiz", "scene"].map(t => `<option value="${t}" ${h.type === t ? "selected" : ""}>${{ info: "Information", clue: "Clue (counts toward the objective)", quiz: "Question (counts toward the objective)", scene: "Link to another scene" }[t]}</option>`).join("")}</select>
+    <label for="hTitle">Title</label><input id="hTitle" value="${esc(h.title)}">
+    ${h.type === "scene" ? `<label for="hTarget">Target scene</label><select id="hTarget"><option value="">Choose…</option>${sceneOpts}</select>` : ""}
+    ${h.type === "info" || h.type === "clue" ? `<label for="hBody">Text</label><textarea id="hBody">${esc(h.body)}</textarea>` : ""}
+    ${h.type === "quiz" ? `<label for="hQ">Question</label><textarea id="hQ">${esc(h.question)}</textarea>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="muted" style="margin:8px 0 3px">Options (select the correct one)</legend>${h.options.map((o, i) => `<div class="row" style="margin:3px 0"><input data-o="${i}" value="${esc(o)}" aria-label="Option ${i + 1}"><input type="radio" name="hC" value="${i}" ${+h.correct === i ? "checked" : ""} style="flex:0 0 22px" aria-label="Option ${i + 1} is correct"></div>`).join("")}</fieldset>
+      <div class="row"><button id="hOptAdd">Add option</button><button id="hOptDel">Remove last</button></div>
+      <label for="hFb">Feedback after a correct answer</label><textarea id="hFb">${esc(h.feedback)}</textarea>` : ""}
+    ${h.type !== "scene" ? `<label>Image (optional)</label><div class="row"><button id="hImgBtn">${h.image ? "Replace image" : "Add image"}</button>${h.image ? '<button id="hImgDel">Remove</button>' : ""}</div><input id="hImg" type="file" accept="image/*" hidden>
+      <label for="hAlt">Image description (alt text)</label><input id="hAlt" value="${esc(h.alt)}">` : ""}
+    <p class="muted">Position: yaw ${h.yaw.toFixed(1)}°, pitch ${h.pitch.toFixed(1)}°</p>
+    <div class="row"><button id="hMove">Move to view center</button><button id="hDel" style="color:var(--danger)">Delete</button></div>`;
+  const bind = (id, k) => { const el = $("#" + id); if (el) el.oninput = e => { h[k] = e.target.value; autosave(); placeHotspots(); renderLists(); }; };
+  bind("hTitle", "title"); bind("hBody", "body"); bind("hQ", "question"); bind("hFb", "feedback"); bind("hAlt", "alt");
+  $("#hType").onchange = e => { h.type = e.target.value; autosave(); renderAll(); $("#hType").focus(); };
+  if ($("#hTarget")) $("#hTarget").onchange = e => { h.target = e.target.value; autosave(); };
+  f.querySelectorAll("[data-o]").forEach(el => el.oninput = e => { h.options[+el.dataset.o] = e.target.value; autosave(); });
+  f.querySelectorAll('input[name="hC"]').forEach(el => el.onchange = () => { h.correct = +el.value; autosave(); });
+  if ($("#hOptAdd")) { $("#hOptAdd").onclick = () => { h.options.push(""); autosave(); renderHsForm(); $("#hOptAdd").focus(); }; $("#hOptDel").onclick = () => { if (h.options.length > 2) h.options.pop(); h.correct = Math.min(h.correct, h.options.length - 1); autosave(); renderHsForm(); $("#hOptDel").focus(); }; }
+  if ($("#hImgBtn")) {
+    $("#hImgBtn").onclick = () => $("#hImg").click();
+    $("#hImg").onchange = async e => { const file = e.target.files[0]; if (!file) return; busy(`Adding image ${file.name}…`); try { h.image = await downscale(file, 1200); } finally { busy(null); } autosave(); renderHsForm(); updateSize(); $("#hImgBtn").focus(); };
+    if ($("#hImgDel")) $("#hImgDel").onclick = () => { h.image = ""; autosave(); renderHsForm(); updateSize(); $("#hImgBtn").focus(); };
+  }
+  $("#hMove").onclick = () => { h.yaw = +view.yaw.toFixed(2); h.pitch = +view.pitch.toFixed(2); autosave(); renderAll(); $("#hMove").focus(); };
+  $("#hDel").onclick = () => { if (!confirmInline("hDel")) return; s.hotspots = s.hotspots.filter(x => x !== h); selHs = null; autosave(); renderAll(); $("#bAddHs").focus(); };
+}
+async function downscale(file, max) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url);
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = img.naturalWidth * k | 0; c.height = img.naturalHeight * k | 0;
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  } finally { URL.revokeObjectURL(url); imgCache.delete(url); }
+}
+
+/* ---------------- persistence: autosave (IndexedDB), save/open JSON, export HTML ---------------- */
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open("panora", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (m, f) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction("kv", m); const q = f(t.objectStore("kv")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => tx("readonly", s => s.get(k)), set: (k, v) => tx("readwrite", s => s.put(v, k)), del: k => tx("readwrite", s => s.delete(k)) };
+})();
+let saveT = null;
+function autosave() {
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    const st = $("#saveState");
+    try { await idb.set("project", JSON.stringify(P)); st.textContent = "Autosaved in this browser at " + new Date().toLocaleTimeString() + ". Use Save project for a portable copy."; }
+    catch (e) { st.textContent = "Autosave failed (browser storage unavailable or full). Use Save project."; }
+  }, 500);
+  updateSize();
+}
+function projectBytes() { let img = 0; for (const s of P.scenes) { img += s.image.length + (s.thumb?.length || 0); for (const h of s.hotspots) img += h.image?.length || 0; } return img; }
+function updateSize() { const el = $("#pSize"); if (el && P) el.textContent = `Embedded media: ${MB(projectBytes())} in ${P.scenes.length} scene${P.scenes.length === 1 ? "" : "s"}.`; }
+function download(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const slug = () => (P.title || "panora-project").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "panora-project";
+function sizeTable(totalBytes) {
+  const rows = P.scenes.map(s => { const n = s.image.length + s.hotspots.reduce((a, h) => a + (h.image?.length || 0), 0); return `<tr><td>${esc(s.name)}</td><td class="n">${MB(n)}</td></tr>`; }).join("");
+  return `<table><thead><tr><th>Scene (panorama + hotspot images)</th><th class="n">Size</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th>Total file</th><th class="n" id="exportSize" data-bytes="${totalBytes}">${MB(totalBytes)}</th></tr></tfoot></table>`;
+}
+function confirmDownload(kind, name, blob) {
+  const warn = blob.size > 25 * 1048576 ? `<p>This file is large. Consider a smaller import width (left panel) before sharing it for mobile use.</p>` : "";
+  dialog(`<h3 id="dlgTitle">${kind}: ${MB(blob.size)}</h3><p class="muted">${esc(name)}</p>${sizeTable(blob.size)}${warn}`,
+    { actions: [{ label: "Download " + MB(blob.size), primary: true, value: "ok" }, { label: "Cancel", value: "cancel" }], onClose: v => { if (v === "ok") download(name, blob); } });
+}
+function exportBlob() {
+  const data = JSON.stringify({ ...P, playOnly: true }).replace(/</g, "\\u003c");
+  const out = SOURCE.replace(/<script id="project-data" type="application\/json">[\s\S]*?<\/script>/, () => `<script id="project-data" type="application/json">${data}<\/script>`)
+                    .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(P.title || "Panora experience")}</title>`);
+  return new Blob([out], { type: "text/html" });
+}
+function exportHTML() { confirmDownload("Export standalone HTML", slug() + ".html", exportBlob()); }
+function saveProject() { confirmDownload("Save project", slug() + ".panora.json", new Blob([JSON.stringify(P)], { type: "application/json" })); }
+async function openProject(text) {
+  let p; try { p = JSON.parse(text); } catch (e) { dialog(`<h3 id="dlgTitle">Could not open project</h3><p>The file is not valid JSON.</p>`); return; }
+  if (!p || !Array.isArray(p.scenes)) { dialog(`<h3 id="dlgTitle">Could not open project</h3><p>No scenes were found in this file.</p>`); return; }
+  P = normalize(p); delete P.playOnly; cur = P.start; found.clear(); solved.clear(); autosave();
+  cur ? await goScene(cur) : renderAll();
+  announce(`Opened ${P.title || "project"} with ${P.scenes.length} scenes.`);
+}
+
+/* ---------------- mode switching ---------------- */
+function setMode(m) {
+  mode = m; document.body.classList.toggle("play", m === "play");
+  $("#bEdit")?.classList.toggle("on", m === "edit"); $("#bPlay")?.classList.toggle("on", m === "play");
+  $("#bEdit")?.setAttribute("aria-pressed", m === "edit"); $("#bPlay")?.setAttribute("aria-pressed", m === "play");
+  setAdding(false); selHs = null;
+  if (m === "play") {
+    found.clear(); solved.clear(); completedShown = false;
+    var loading = P.start ? goScene(P.start) : null;
+    if (P.intro || P.title) dialog(`<h3 id="dlgTitle">${esc(P.title || "Welcome")}</h3><p>${para(P.intro)}</p>${P.objective ? `<p><b>Objective:</b> ${esc(P.objective)}</p>` : ""}<p class="muted">Drag or use the arrow keys to look around. Use the hotspots in the view or the list of points of interest.</p>`, { actions: [{ label: "Start", primary: true, value: "start" }] });
+  }
+  requestAnimationFrame(resize); renderAll();
+  return loading;
+}
+
+/* ---------------- demo content (procedural, no external files) ---------------- */
+function demoPanorama(hue, label) {
+  const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const g = c.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, `hsl(${hue},45%,22%)`); sky.addColorStop(1, `hsl(${hue + 20},55%,70%)`);
+  g.fillStyle = sky; g.fillRect(0, 0, 2048, 512);
+  const gr = g.createLinearGradient(0, 512, 0, 1024); gr.addColorStop(0, `hsl(${hue + 40},25%,38%)`); gr.addColorStop(1, `hsl(${hue + 40},25%,15%)`);
+  g.fillStyle = gr; g.fillRect(0, 512, 2048, 512);
+  g.strokeStyle = "#ffffff22"; for (let x = 0; x <= 2048; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1024); g.stroke(); }
+  for (let y = 0; y <= 1024; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(2048, y); g.stroke(); }
+  g.fillStyle = "#fff"; g.font = "bold 64px system-ui"; g.textAlign = "center";
+  [["N", 1024], ["E", 1536], ["S", 0], ["S", 2048], ["W", 512]].forEach(([t, x]) => g.fillText(t, x, 480));
+  g.font = "28px system-ui"; g.fillText(label, 1024, 620);
+  for (let i = 0; i < 9; i++) { const x = 120 + i * 230; g.fillStyle = `hsl(${hue + 10},20%,${30 + i % 3 * 8}%)`; g.fillRect(x, 380 - (i % 4) * 30, 140, 140 + (i % 4) * 30); }
+  const t = document.createElement("canvas"); t.width = 128; t.height = 64; t.getContext("2d").drawImage(c, 0, 0, 128, 64);
+  return { image: c.toDataURL("image/jpeg", 0.85), thumb: t.toDataURL("image/jpeg", 0.7) };
+}
+function demoProject() {
+  const a = { id: uid(), name: "Courtyard (demo)", caption: "A procedurally drawn placeholder scene. Replace it with a 360° photograph.", view: { yaw: 0, pitch: 0, fov: 75 }, hotspots: [], ...demoPanorama(200, "Demo scene A: replace with your 360° photo") };
+  const b = { id: uid(), name: "Interior (demo)", caption: "Second placeholder scene.", view: { yaw: 0, pitch: 0, fov: 75 }, hotspots: [], ...demoPanorama(20, "Demo scene B") };
+  const H = o => Object.assign(HS_DEFAULT(), o);
+  a.hotspots.push(H({ type: "info", title: "About this place", body: "Information hotspots hold short interpretive text and an optional image with a description.", yaw: -30, pitch: 5 }));
+  a.hotspots.push(H({ type: "clue", title: "Carved date", body: "Clues count toward the objective shown in the corner.", yaw: 40, pitch: -5 }));
+  a.hotspots.push(H({ type: "scene", title: "Enter the building", yaw: 90, pitch: 0, target: b.id }));
+  b.hotspots.push(H({ type: "quiz", title: "Building material", yaw: 10, pitch: 0, question: "Questions also count toward the objective. Which option is marked correct in this demo?", options: ["The first option", "The second option", "The third option"], correct: 0, feedback: "Authors choose the correct option in the editor." }));
+  b.hotspots.push(H({ type: "scene", title: "Back to courtyard", yaw: 180, pitch: 0, target: a.id }));
+  return normalize({ title: "Demo heritage walk", intro: "This short demo shows the three building blocks: information, clues and questions, connected across scenes.", objective: "Find the clue and answer the question.", completion: "You completed the demo walk.", credits: "Demo content generated by Panora. Code: MIT.", start: a.id, scenes: [a, b] });
+}
+
+/* ---------------- wiring ---------------- */
+$("#bEdit").onclick = () => setMode("edit"); $("#bPlay").onclick = () => setMode("play");
+$("#bAddScenes").onclick = () => $("#fScenes").click();
+$("#fScenes").onchange = async e => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await importFiles(files); };
+$("#bOpen").onclick = () => $("#fOpen").click();
+$("#fOpen").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; busy(`Opening ${f.name} (${MB(f.size)})…`); try { await openProject(await f.text()); } finally { busy(null); } };
+$("#bNew").onclick = () => { if (!confirmInline("bNew")) return; P = normalize({ importWidth: P.importWidth }); cur = null; selHs = null; texReady = false; if (gl) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } autosave(); renderAll(); };
+$("#bSave").onclick = saveProject;
+$("#bExport").onclick = exportHTML;
+$("#bAddHs").onclick = () => setAdding(!adding);
+$("#bAddCenter").onclick = () => addHotspotAt({ yaw: view.yaw, pitch: view.pitch });
+$("#pRes").onchange = e => { P.importWidth = +e.target.value; autosave(); };
+for (const [k, id] of PROJECT_FIELDS) $("#" + id).oninput = e => { P[k] = e.target.value; autosave(); updateHud(); };
+addEventListener("resize", resize);
+if (matchMedia("(max-width: 900px)").matches) $("#poiD").open = false;   // collapsed by default on small screens
+
+/* minimal scripting API (used by the build and test scripts; also handy in the console) */
+window.Panora = {
+  get project() { return P; }, get current() { return cur; }, get view() { return { ...view }; },
+  normalize, goScene, setMode, openProject, exportBlob, lookAt: (yaw, pitch) => lookAt({ yaw, pitch }),
+  render: () => renderAll(), save: () => autosave(),
+};
+
+/* ---------------- boot ---------------- */
+initGL();
+(async () => {
+  let embedded = null; try { embedded = JSON.parse($("#project-data").textContent); } catch (e) {}
+  if (embedded) {
+    P = normalize(embedded); cur = P.start; resize();
+    document.querySelectorAll(".editonly, #bPlay, #bEdit").forEach(e => e.remove());
+    await setMode("play");
+  } else {
+    let saved = null;
+    try { saved = JSON.parse(await idb.get("project") || "null"); } catch (e) {}
+    if (!saved) try { saved = JSON.parse(localStorage.getItem("panora-project")); } catch (e) {}   // legacy v1 autosave
+    P = saved && saved.scenes ? normalize(saved) : demoProject();
+    cur = P.start; resize(); if (cur) await goScene(cur); else renderAll();
+    setMode(new URLSearchParams(location.search).get("mode") === "play" ? "play" : "edit");
+  }
+  window.panoraReadyAt = performance.now();
+  document.dispatchEvent(new CustomEvent("panora:ready", { detail: { ms: window.panoraReadyAt } }));
+})();
+</script>
+</body>
+</html>

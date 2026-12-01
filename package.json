@@ -1,0 +1,16 @@
+{
+  "name": "panora-tools",
+  "private": true,
+  "description": "Build, test and figure scripts for Panora. index.html itself has no dependencies and no build step.",
+  "type": "module",
+  "scripts": {
+    "photos": "sh scripts/prepare_photos.sh",
+    "demo": "node scripts/build_demo.mjs",
+    "figures": "node scripts/figures.mjs",
+    "migrate": "python3 migrate_3dvista.py"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.50.0"
+  }
+}
