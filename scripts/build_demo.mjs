@@ -85,10 +85,12 @@ await page.goto(TOOL); await waitReady(page);
 log.renderer = await renderer(page); step("tool loaded", { renderer: log.renderer });
 
 // new, empty project
-await page.click("#bNew"); await page.click("#bNew");
+await page.click("#bNew"); await page.click("#dlg .acts button.primary");
+await page.click("#tabProject");   // project fields live on the Project tab of the left panel
 await page.selectOption("#pRes", DEMO.importWidth);
 for (const [sel, v] of [["#pTitle", DEMO.title], ["#pIntro", DEMO.intro], ["#pObj", DEMO.objective], ["#pEnd", DEMO.completion], ["#pCredits", DEMO.credits]]) await page.fill(sel, v);
 
+await page.click("#tabScenes");
 // import the panoramas through the file input (same path as "Add 360° images")
 const files = DEMO.scenes.map(s => r("photos", s.file));
 const ti = Date.now();

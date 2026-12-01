@@ -18,7 +18,7 @@ export async function launch(opts = {}) {
   });
 }
 export async function newPage(browser, ctxOpts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce", acceptDownloads: true, ...ctxOpts });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce", colorScheme: "dark", acceptDownloads: true, ...ctxOpts });
   const page = await ctx.newPage();
   page.on("pageerror", e => console.error("[pageerror]", e.message));
   page.on("console", m => { if (m.type() === "error") console.error("[console]", m.text()); });

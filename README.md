@@ -19,6 +19,25 @@ offline, anywhere.
 Code: MIT license (see `LICENSE`). Demo photographs © the author; historical facts sourced from the National
 Ranching Heritage Center (ranchingheritage.org) and KFYO (2020–2021).
 
+## Interface (v1.1)
+
+- Floating glass panels over a full-window 360° view, in light and night themes, with a soft fade between them.
+- Guided tours for the editor and for visitors (Help, or "Quick tour" on the welcome screen), and a loading screen.
+- **Display and accessibility settings**: appearance, text size (100 to 200%), higher contrast, solid panels,
+  reduce motion, hotspot animation, look speed, larger hotspots, hotspot labels, look and zoom buttons,
+  spoken view direction, a read-aloud button, a readable font and more text spacing. Settings also apply in
+  exported games.
+- Keyboard and screen-reader support throughout; checked with axe-core (WCAG 2.2 AA rules) and an end-to-end
+  Playwright suite (`npm run figures`, 35 checks).
+- Drag and drop images or a project file onto the editor; a cross-shaped look pad and zoom buttons as an
+  alternative to dragging.
+
+`TECHNICAL.md` and the paper describe **v1.0.0**, the version measured for the paper.
+
+## Third-party fonts
+
+`index.html` embeds subsets of **Space Grotesk** and **Source Sans 3**, both under the SIL Open Font License 1.1.
+
 ## Cite / paper
 
 If you use Panora, please cite the paper:

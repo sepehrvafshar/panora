@@ -97,10 +97,10 @@ console.log("renderer:", M.renderer);
   await axe(page, "editor (demo, quiz hotspot selected)");
 
   // import progress indicator with a full-size original photograph
-  await page.click("#bNew"); await page.click("#bNew"); await page.waitForTimeout(3100);
+  await page.click("#bNew"); await page.click("#dlg .acts button.primary"); await page.waitForTimeout(3100);
   const orig = r("Ranch Game", "Ranch 3DVista copy", "20.JPG");
   if (fs.existsSync(orig)) {
-    await page.selectOption("#pRes", "8192");
+    await page.click("#tabProject"); await page.selectOption("#pRes", "8192"); await page.click("#tabScenes");
     const t = Date.now();
     await page.setInputFiles("#fScenes", orig);
     await page.locator("#busy:not([hidden])").waitFor({ timeout: 10000 });
@@ -110,6 +110,40 @@ console.log("renderer:", M.renderer);
     check("import of a 20 MB, 8336 px partial panorama", M.importOriginal.vfov < 90, `${M.importOriginal.ms} ms, vertical coverage ${M.importOriginal.vfov}°`);
     await shot(page, "fig04_partial_panorama_imported");
   }
+  await ctx.close();
+}
+
+/* ---------- 1b. robustness fixes from the review ---------- */
+{
+  const { ctx, page } = await newPage(browser);
+  await page.goto(TOOL); await waitReady(page);
+  // a hostile project file must not run script (ids and types are whitelisted on load)
+  const evil = { title: "x", scenes: [{ id: '"><img src=x onerror="window.__pwned=1">', name: "<b>a</b>", image: await page.evaluate(() => window.Panora.project.scenes[0].image),
+    hotspots: [{ type: '<img src=x onerror="window.__pwned=2">', title: "t", yaw: 0, pitch: 0 }, { type: "scene", target: '"><svg onload="window.__pwned=3">', title: "go", yaw: 10, pitch: 0 }] }] };
+  const f = `${OUT}/evil.panora.json`; fs.writeFileSync(f, JSON.stringify(evil));
+  await openJson(page, f); await page.click("#bPlay"); await page.click("#dlg .acts button.primary"); await waitIdle(page);
+  check("hostile project file cannot run script (XSS)", await page.evaluate(() => !window.__pwned && window.Panora.project.scenes[0].hotspots[0].type === "info"));
+  await page.click("#bEdit");
+  // rapid scene switching: the last request wins
+  await openJson(page, DEMO_JSON);
+  const ids = await page.evaluate(() => window.Panora.project.scenes.map(s => s.id));
+  await page.evaluate(([a, b]) => { window.Panora.goScene(a); window.Panora.goScene(b); }, [ids[3], ids[1]]);
+  await page.waitForFunction(id => window.Panora.current === id, ids[1]); await waitIdle(page); await page.waitForTimeout(300);
+  check("rapid scene switching: the last request wins", await page.evaluate(id => window.Panora.current === id, ids[1]));
+  // keyboard: activating a scene link keeps focus on the page (on the view), not lost to <body>
+  await page.click("#bPlay"); await page.click("#dlg .acts button.primary"); await waitIdle(page);
+  const link = (await curScene(page)).hotspots.find(h => h.type === "scene");
+  await page.evaluate(({ yaw, pitch }) => window.Panora.lookAt(yaw, Math.max(-20, Math.min(20, pitch))), link);
+  await page.locator(`#overlay .hs[aria-label^="Go to: ${link.title}"]`).focus(); await page.keyboard.press("Enter");
+  await page.waitForFunction(t => window.Panora.current === t, link.target); await waitIdle(page);
+  check("focus after a scene change goes to the view (not lost)", await page.evaluate(() => document.activeElement.id === "gl"));
+  // quiz: focus stays on the chosen answer so the feedback is heard
+  const nave = (await proj(page)).scenes.find(s => s.name === "Nave");
+  await page.evaluate(id => window.Panora.goScene(id), nave.id); await waitIdle(page);
+  const q = nave.hotspots.find(h => h.type === "quiz");
+  await page.click(`#poiList button[data-id="${q.id}"]`); await page.locator("#dlg.open").waitFor();
+  await page.locator(`#dlg .opts button[data-i="${q.correct}"]`).focus(); await page.keyboard.press("Enter");
+  check("quiz: focus stays on the chosen answer, marked correct", await page.evaluate(() => { const a = document.activeElement; return a.closest(".opts") && a.classList.contains("right") && /correct/.test(a.textContent); }));
   await ctx.close();
 }
 
@@ -127,15 +161,37 @@ console.log("renderer:", M.renderer);
   check("Escape closes dialog and focus returns to the page", await page.evaluate(() => !document.getElementById("dlg").classList.contains("open") && !document.activeElement.closest("#dlg") && document.activeElement !== document.body), await page.evaluate(() => document.activeElement.id || document.activeElement.tagName));
   // keyboard order in play mode
   await page.focus(".skip");
-  const order = [await page.evaluate(() => document.activeElement.textContent.trim())]; for (let i = 0; i < 8; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => { const a = document.activeElement; return a.id || a.getAttribute("aria-label") || a.textContent.trim().slice(0, 40); })); }
+  const order = [await page.evaluate(() => document.activeElement.textContent.trim())]; for (let i = 0; i < 14; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => { const a = document.activeElement; return a.closest("#poiList") ? "POI: " + a.textContent.trim() : (a.id || a.getAttribute("aria-label") || a.textContent.trim().slice(0, 40)); })); }
   M.tabOrderPlay = order;
-  check("keyboard order: skip link → viewer → hotspots → points-of-interest list", /Skip/.test(order[0]) && order.indexOf("gl") > 0 && order.findIndex(o => /^(Information|Clue|Go to)/.test(o)) > order.indexOf("gl") && order.findLastIndex(o => /^(i|★|➜|\?) /.test(o)) > order.findIndex(o => /^(Information|Clue|Go to)/.test(o)), order.join(" | "));
-  const anim = async () => page.evaluate(() => getComputedStyle(document.querySelector("#overlay .hs")).animationName);
+  check("keyboard order: skip link → viewer → hotspots → points-of-interest list", /Skip/.test(order[0]) && order.indexOf("gl") > 0 && order.findIndex(o => /^(Information|Clue|Go to)/.test(o)) > order.indexOf("gl") && order.findLastIndex(o => /^POI: /.test(o)) > order.findIndex(o => /^(Information|Clue|Go to)/.test(o)), order.join(" | "));
+  const anim = async () => page.evaluate(() => getComputedStyle(document.querySelector("#overlay .hs"), "::before").animationName);
   check("reduced motion: hotspot pulse disabled", (await anim()) === "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   check("no reduced-motion preference: hotspot pulse enabled", (await anim()) === "pulse");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.click("#bPlay"); await page.locator("#dlg.open").waitFor(); await page.click("#dlg .acts button"); await waitIdle(page);   // restart cleanly
+  // display and accessibility settings: every option changes the page, Reset restores defaults
+  await page.click("#bA11y"); await page.locator("#pref_theme").waitFor();
+  check("settings dialog opens with focus on its first control", await page.evaluate(() => document.activeElement.id === "pref_theme"));
+  await axe(page, "display and accessibility settings dialog");
+  await page.selectOption("#pref_text", "200"); await page.selectOption("#pref_theme", "light");
+  for (const k of ["motion", "contrast", "bighs", "readable", "spacing"]) await page.check(`[data-pref="${k}"]`);
+  await page.uncheck('[data-pref="labels"]');
+  const st = await page.evaluate(() => { const r = document.documentElement, c = r.classList; return { fs: parseFloat(getComputedStyle(r).fontSize), theme: r.dataset.theme, hc: r.dataset.contrast, rm: c.contains("rm"), big: c.contains("bighs"), rd: c.contains("readable"), sp: c.contains("spacing"), nl: c.contains("nolabels"), saved: JSON.parse(localStorage.getItem("panora-ui")) }; });
+  M.settings = st;
+  check("settings: text size 200% doubles the root font size", st.fs === 30, `${st.fs}px`);
+  check("settings: appearance, contrast, motion, hotspot size, labels, font and spacing all apply and persist", st.theme === "light" && st.hc === "high" && st.rm && st.big && st.rd && st.sp && st.nl && st.saved.text === 200 && st.saved.motion === true);
+  await shot(page, "fig05b_settings_dialog");
+  await page.click("#dlg .acts button:not(.primary)");   // Reset preferences
+  check("settings: Reset restores the defaults", await page.evaluate(() => { const r = document.documentElement; return parseFloat(getComputedStyle(r).fontSize) === 15 && !r.dataset.contrast && !r.classList.contains("rm"); }));
+  await page.click("#dlg .acts button.primary");
+  // guided tour from the welcome dialog: steps through with the keyboard, then focus comes back
+  await page.click("#bPlay"); await page.locator("#dlg.open").waitFor(); await page.click("#dlg .acts button:not(.primary)"); await page.locator("#tour .tcard").waitFor();
+  const nSteps = await page.locator("#tour .tdots i").count();
+  await shot(page, "fig05c_guided_tour");
+  for (let k = 0; k < nSteps; k++) await page.keyboard.press("Enter");
+  check("guided tour: all steps by keyboard, then it closes", nSteps >= 5 && await page.locator("#tour").count() === 0, `${nSteps} steps`);
+  await axe(page, "play mode after the guided tour");
+  await page.click("#bPlay"); await page.locator("#dlg.open").waitFor(); await page.click("#dlg .acts button.primary"); await waitIdle(page);   // restart cleanly
   const res = await playThrough(page, { first: "fig06_play_first_scene", info: "fig07_play_info_panel", clue: "fig08_play_clue", scene2: "fig09_play_scene_link", quizWrong: "fig10_play_quiz_wrong", quizRight: "fig11_play_quiz_correct", complete: "fig12_play_complete" });
   check("demo played to completion in the editor", res.completed, `${res.goalsDone} goals, ${res.visited} scenes visited`);
   await axe(page, "play mode, completion dialog");
@@ -164,7 +220,7 @@ console.log("renderer:", M.renderer);
   check("export opens in play-only mode (no editor controls)", await page.evaluate(() => !document.querySelector("#bExport, #bEdit, #bAddScenes")));
   await shot(page, "fig14_export_intro");
   await axe(page, "exported file, intro dialog");
-  await page.click("#dlg .acts button"); await waitIdle(page);
+  await page.click("#dlg .acts button.primary"); await waitIdle(page);
   const res = await playThrough(page, { first: "fig15_export_play", complete: "fig16_export_complete" });
   check("exported file played to completion", res.completed, `${res.goalsDone} goals, ${res.visited} scenes visited`);
   const net = await page.evaluate(() => performance.getEntriesByType("resource").filter(e => !e.name.startsWith("data:") && !e.name.startsWith("blob:")).map(e => e.name));
@@ -176,7 +232,7 @@ console.log("renderer:", M.renderer);
 {
   const { ctx, page } = await newPage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, permissions: ["accelerometer", "gyroscope", "magnetometer"] });
   await page.goto(fileUrl(`${OUT}/trinity-mission-export.html`)); await waitReady(page);
-  await page.click("#dlg .acts button"); await waitIdle(page);
+  await page.click("#dlg .acts button.primary"); await waitIdle(page);
   check("motion (gyroscope) button offered on touch devices", await page.locator("#bGyro").isVisible());
   await page.click("#poiH"); await page.evaluate(() => document.activeElement.blur());
   check("points-of-interest list available on phones (collapsible)", await page.locator("#poiList button").first().isVisible());
@@ -224,7 +280,7 @@ if (fs.existsSync(MIG_JSON)) {
   await ctx.close();
   const b = await newPage(browser);
   await b.page.goto(fileUrl(`${OUT}/ranch-3dvista-export.html`)); await waitReady(b.page);
-  await b.page.click("#dlg .acts button"); await waitIdle(b.page);
+  await b.page.click("#dlg .acts button.primary"); await waitIdle(b.page);
   await b.page.evaluate(id => window.Panora.goScene(id), s21.id); await waitIdle(b.page);
   await shot(b.page, "fig20_migrated_export_play");
   await b.ctx.close();
