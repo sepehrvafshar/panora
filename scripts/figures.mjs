@@ -197,8 +197,13 @@ console.log("renderer:", M.renderer);
   await page.click("#bPlay"); await page.locator("#dlg.open").waitFor(); await page.click("#dlg .acts button.primary"); await waitIdle(page);   // restart cleanly
   const res = await playThrough(page, { first: "fig06_play_first_scene", info: "fig07_play_info_panel", clue: "fig08_play_clue", scene2: "fig09_play_scene_link", quizWrong: "fig10_play_quiz_wrong", quizRight: "fig11_play_quiz_correct", complete: "fig12_play_complete" });
   check("demo played to completion in the editor", res.completed, `${res.goalsDone} goals, ${res.visited} scenes visited`);
+  const snd = await page.evaluate(() => window.Panora.sounds);
+  check("sound effects play at the key moments", ["clue", "wrong", "right", "complete"].every(n => snd.includes(n)), [...new Set(snd)].join(", "));
   await axe(page, "play mode, completion dialog");
   await closeDialog(page);
+  await page.click("#bSound");
+  check("speaker button mutes sound effects", await page.evaluate(() => document.getElementById("bSound").getAttribute("aria-pressed") === "false" && JSON.parse(localStorage.getItem("panora-ui")).sound === false));
+  await page.click("#bSound");
 
   /* ---------- 3. export ---------- */
   await page.click("#bEdit"); await page.click("#bExport");
