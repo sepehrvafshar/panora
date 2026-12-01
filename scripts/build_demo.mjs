@@ -27,7 +27,7 @@ const DEMO = {
         { type: "info", title: "Trinity Mission: museum panel", yaw: -166, pitch: 14, image: "extra/trinity-mission-panel.jpg",
           alt: "Photograph of the museum's interpretive panel titled 'Trinity Mission, c. 1920s', with a photo of the church, English and Spanish text, and a map of Texas marking Spur.",
           body: `Trinity Mission's congregation was organized in 1910. The church was built in the 1920s on land donated by the owners of the Spur Ranch. It was moved to Hereford in 1949 and to Brownfield in 1955, where its last service was held on Christmas Eve 2018. On 17 September 2021 it was dedicated at the National Ranching Heritage Center as the park's 54th structure.\n\nThe photo shows the museum's interpretive panel, taken on site in 2023 (panel text © National Ranching Heritage Center).\n\nSources: National Ranching Heritage Center (ranchingheritage.org); KFYO, 2020–2021.` },
-        { type: "clue", title: "Wagon", yaw: 92, pitch: -7, body: `${P} — identify this wagon from the NRHC collection record.]\n\nClues like this one count toward the objective.` },
+        { type: "clue", title: "Wagon", yaw: 92, pitch: -7, body: "A wooden wagon on display on the ranch grounds, on the way to Trinity Mission.\n\nClues like this one count toward the objective." },
         { type: "scene", title: "Walk to the church", yaw: -165.6, pitch: -14.8, target: "Path to the church" },
       ] },
     { file: "19.jpg", name: "Path to the church", view: { yaw: -150, pitch: 5, fov: 70 },
@@ -35,7 +35,7 @@ const DEMO = {
       hotspots: [
         { type: "clue", title: "Wooden shingles", yaw: -157.5, pitch: 22, image: "extra/shingles.jpg",
           alt: "Close-up of weathered, overlapping wooden shingles on the church wall.",
-          body: `Author's field note (2023): "The wooden facade of the building is getting damaged during the time and needs some treatment."\n\n${P} — confirm the cladding material and its condition with the NRHC conservation record.]` },
+          body: `Author's field note (2023): "The wooden facade of the building is getting damaged during the time and needs some treatment."` },
         { type: "scene", title: "Back to the grounds", yaw: 57.3, pitch: -20.4, target: "Ranch grounds" },
         { type: "scene", title: "Up to the entrance", yaw: -166.4, pitch: -10.3, target: "Church entrance" },
       ] },
@@ -53,7 +53,7 @@ const DEMO = {
       hotspots: [
         { type: "clue", title: "Original walls", yaw: -141.1, pitch: -4.9, image: "extra/original-walls.jpg",
           alt: "Interior wall with a red rectangle marking the exposed original wall surface, labelled 'Original Walls'.",
-          body: `Author's field note (2023): "Before moving here: The original walls were covered with sheetrock for protection. Now, they have been removed, these are the original walls!"\n\n${P} — verify against the restoration record.]` },
+          body: `Author's field note (2023): "Before moving here: The original walls were covered with sheetrock for protection. Now, they have been removed, these are the original walls!"` },
         { type: "scene", title: "Into the nave", yaw: -167.2, pitch: -19.8, target: "Nave" },
         { type: "scene", title: "Back outside", yaw: 21.2, pitch: -28.2, target: "Church entrance" },
       ] },
@@ -62,7 +62,7 @@ const DEMO = {
       hotspots: [
         { type: "quiz", title: "A nickname", yaw: -166.5, pitch: 9.8,
           question: "The church is nicknamed the \"Little Brown Church\". What gave it that name?",
-          options: ["The wood shingles on the outside walls", "The colour of the pews", "The brick path to the door"], correct: 0,
+          options: ["The wood shingles on the outside walls", "The color of the pews", "The brick path to the door"], correct: 0,
           feedback: "According to the National Ranching Heritage Center's interpretive panel, the wood shingles on the outside walls gave it the nickname \"Little Brown Church\"." },
         { type: "scene", title: "Back to the doorway", yaw: 16.3, pitch: -29.6, target: "Church doorway" },
       ] },
