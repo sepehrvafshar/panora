@@ -41,6 +41,10 @@ Ranching Heritage Center (ranchingheritage.org) and KFYO (2020–2021).
 
 `index.html` embeds subsets of **Space Grotesk** and **Source Sans 3**, both under the SIL Open Font License 1.1.
 
+## License
+
+Panora's code is MIT-licensed (LICENSE). The two embedded typefaces, Space Grotesk and Source Sans 3, remain under the SIL Open Font License 1.1 (OFL.txt).
+
 ## Cite / paper
 
 If you use Panora, please cite the paper:
