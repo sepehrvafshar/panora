@@ -445,6 +445,33 @@ body.play #overlay .hs::before{animation:none}
 #dlg .fb{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent-2) 12%,transparent)}
 #dlg .fb:empty{display:none}
 #dlg img{width:100%;max-height:46vh;object-fit:contain;background:color-mix(in srgb,var(--text) 6%,transparent)}
+
+/* ---------- journal: compact bar under the display buttons, slides down into a drawer ---------- */
+#stage #hud.journal{left:auto;right:16px;top:var(--top,84px);width:var(--utilw,264px);max-height:none;overflow:visible;padding:0;border-radius:22px;display:flex;flex-direction:column}
+#hud #jToggle{width:100%;justify-content:flex-start;gap:10px;padding:10px 14px 6px;border-radius:22px 22px 0 0;background:transparent;box-shadow:none;text-align:left;min-height:0}
+#hud .jic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#0B0D12;flex:none}
+#hud .jic svg{width:18px;height:18px;stroke-width:2}
+#hud .jt{display:flex;flex-direction:column;line-height:1.2}
+#hud .jt b{font:600 .93rem/1.2 var(--head)}
+#hud .jt .prog{font:500 .8rem/1.25 var(--body);color:var(--muted)}
+#hud .jchev{margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .3s var(--ease)}
+#hud.open .jchev{transform:rotate(-135deg) translate(-2px,-2px)}
+#hud > .meter{display:block;height:5px;margin:2px 14px 12px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);overflow:hidden}
+#hud > .meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .5s var(--ease)}
+#hud .jbody{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .4s var(--ease),visibility 0s .4s}
+#hud.open .jbody{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .4s var(--ease)}
+#hud .jin{overflow:hidden;min-height:0}
+#hud.open .jin{overflow:auto;max-height:calc(100vh - var(--top,84px) - 170px);padding:0 14px 14px;border-top:1px solid var(--line2)}
+#hud .jh{font:600 .72rem/1 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-2);margin:14px 0 6px}
+#hud .obj{margin:0;color:var(--text);font-size:.93rem;line-height:1.45}
+#hud .jfound{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#hud .jfound li{display:flex;gap:9px;align-items:flex-start;font-size:.9rem}
+#hud .jfound li small{display:block;color:var(--muted);font-size:.78rem}
+#hud .jfound li.none,#hud .jfound li.left{color:var(--muted);font-size:.85rem;font-style:italic}
+#hud .jfound li.left.done{color:var(--accent-2);font-style:normal;font-weight:600}
+#stage #hud #poi{margin:12px -4px 0;border-top:1px solid var(--line2)}
+#stage #hud #poi summary{font:600 .72rem/1 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-2);padding:12px 4px 6px}
+@media (max-width:900px){#stage #hud.journal{left:auto;right:10px;width:min(var(--utilw,264px),calc(100% - 20px))}}
 </style>
 </head>
 <body>
@@ -509,8 +536,15 @@ body.play #overlay .hs::before{animation:none}
   <div id="veil" aria-hidden="true"></div>
   <div id="overlay"></div>
   <h2 class="sr" id="sceneHead"></h2>
-  <div id="hud" class="glass"><details id="hudD" open><summary><span class="prog" id="hudProg"></span><span class="meter" aria-hidden="true"><i id="hudBar"></i></span></summary><div class="obj" id="hudObj"></div></details>
-    <nav id="poi" aria-label="Points of interest"><details id="poiD" open><summary id="poiH">Points of interest</summary><div id="poiList"></div></details></nav></div>
+  <section id="hud" class="glass journal" aria-label="Journal">
+    <button id="jToggle" type="button" aria-expanded="false" aria-controls="jBody"><span class="jic" aria-hidden="true"></span><span class="jt"><b>Journal</b><span class="prog" id="hudProg"></span></span><span class="jchev" aria-hidden="true"></span></button>
+    <span class="meter" aria-hidden="true"><i id="hudBar"></i></span>
+    <div id="jBody" class="jbody"><div class="jin">
+      <h3 class="jh" id="jObjH">Objective</h3><p class="obj" id="hudObj"></p>
+      <h3 class="jh">Found so far</h3><ol id="jFound" class="jfound"></ol>
+      <nav id="poi" aria-label="Points of interest in this scene"><details id="poiD" open><summary id="poiH">In this scene</summary><div id="poiList"></div></details></nav>
+    </div></div>
+  </section>
   <div id="sceneChip" class="glass"></div>
   <div id="hint" class="glass editonly">Drag to look · pinch or +/− to zoom · <b>Add hotspot</b>, then click in the view</div>
   <div id="ctrl" class="dock glass">
@@ -691,12 +725,12 @@ function drawNow() {
 
 /* ---------------- view limits ---------------- */
 const coverage = () => scene()?.vfov || 180;
-const pitchLimit = () => coverage() >= 179 ? 89 : Math.max(0, coverage() / 2 - 8);
-const fovMax = () => coverage() >= 179 ? 100 : Math.min(100, coverage() + 20);
+const fovMax = () => coverage() >= 179 ? 100 : Math.max(30, Math.min(100, coverage() - 2));
+const pitchLimit = () => coverage() >= 179 ? 89 : Math.max(0, coverage() / 2 - view.fov / 2 - 0.5);   // top/bottom of the screen stay inside the photo
 function clampView() {
   view.yaw = ((view.yaw + 540) % 360) - 180;
+  view.fov = Math.max(30, Math.min(fovMax(), view.fov));        // zoom first: the tilt limit depends on it
   const L = pitchLimit(); view.pitch = Math.max(-L, Math.min(L, view.pitch));
-  view.fov = Math.max(30, Math.min(fovMax(), view.fov));
 }
 
 /* ---------------- geometry: screen <-> sphere ---------------- */
@@ -943,7 +977,7 @@ const P_ = {   // one consistent icon set: 24-unit grid, 2px round strokes
   up: '<path d="M6.8 14.6L12 9.4l5.2 5.2"/>', down: '<path d="M6.8 9.4L12 14.6l5.2-5.2"/>', left: '<path d="M14.6 6.8L9.4 12l5.2 5.2"/>', right: '<path d="M9.4 6.8l5.2 5.2-5.2 5.2"/>',
   target: '<circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2"/>',
   phone: '<rect x="8" y="3.5" width="8" height="17" rx="2.2"/><path d="M11.2 17.6h1.6"/><path d="M4.6 9a6.4 6.4 0 0 0 0 6M19.4 9a6.4 6.4 0 0 1 0 6"/>',
-  check: '<path d="M5.2 12.6l4.4 4.4 9.2-9.6"/>', close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
+  check: '<path d="M5.2 12.6l4.4 4.4 9.2-9.6"/>', journal: '<path d="M6 4.5h10.5a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2z"/><path d="M6 17.5a2 2 0 0 1 2-2h10.5"/><path d="M10 8.5h5M10 11.5h3.5"/>', close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
 };
 const svg = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P_[n] || ""}</svg>`;
 const dot = t => `<span class="dot t-${t}" aria-hidden="true">${svg(t)}</span>`;
@@ -1084,11 +1118,15 @@ function updateHud() {
   const pe = $("#hudProg");
   if ((!dlgState || pe._n == null) && pe._n !== progress() + "/" + clueTotal()) {
     const grew = pe._p != null && progress() > pe._p;
-    pe.innerHTML = clueTotal() ? `<b>${progress()} of ${clueTotal()}</b> found · ${P.objective ? "Objective" : "Progress"}` : esc(P.objective || "Explore");
+    pe.textContent = clueTotal() ? `${progress()} of ${clueTotal()} found` : "Explore";
     pe._n = progress() + "/" + clueTotal(); pe._p = progress();
     if (grew && !reducedMotion()) { pe.classList.remove("bump"); void pe.offsetWidth; pe.classList.add("bump"); pe.addEventListener("animationend", () => pe.classList.remove("bump"), { once: true }); }
   }
-  $("#hudD").querySelector(".obj").hidden = !P.objective;
+  $("#hudObj").hidden = $("#jObjH").hidden = !P.objective;
+  const fl = goals().filter(isDone).map(h => ({ h, sc: P.scenes.find(x => x.hotspots.includes(h)) }));
+  const fh = (fl.length ? fl.map(({ h, sc }) => `<li>${dot(h.type)}<span>${esc(h.title)}<small>${esc(sc?.name || "")}</small></span></li>`).join("") : `<li class="none">Nothing yet. Clues and answered questions appear here.</li>`)
+    + (clueTotal() > fl.length ? `<li class="left">${clueTotal() - fl.length} still to find</li>` : clueTotal() ? `<li class="left done">All found</li>` : "");
+  const jf = $("#jFound"); if (jf._h !== fh) { jf.innerHTML = fh; jf._h = fh; }
   $("#hudBar").style.width = clueTotal() ? (100 * progress() / clueTotal()) + "%" : "0";
   hud.querySelector(".meter").hidden = !clueTotal();
   const si = P.scenes.findIndex(x => x.id === cur);
@@ -1322,12 +1360,20 @@ $("#pRes").onchange = e => { P.importWidth = +e.target.value; autosave(); };
 for (const [k, id] of PROJECT_FIELDS) $("#" + id).oninput = e => { P[k] = e.target.value; autosave(); updateHud(); };
 addEventListener("resize", () => { resize(); layout(); });
 new ResizeObserver(() => resize()).observe($("#stage"));
-if (matchMedia("(max-width: 900px)").matches) { $("#poiD").open = false; $("#hudD").open = false; }   // collapsed by default on small screens
+function journal(open) {
+  const hud = $("#hud"), on = open ?? !hud.classList.contains("open");
+  hud.classList.toggle("open", on); $("#jToggle").setAttribute("aria-expanded", on);
+}
+$("#jToggle").onclick = () => journal();
 
 /* ---------------- interface: icons, theme, contrast, tabs, help, view controls ---------------- */
 addEventListener("pointerdown", () => document.documentElement.classList.add("mouse"), true);
 addEventListener("keydown", e => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) document.documentElement.classList.remove("mouse"); }, true);
 document.querySelectorAll("[data-ic]").forEach(b => b.insertAdjacentHTML("afterbegin", svg(b.dataset.ic)));
+$("#hud .jic").innerHTML = svg("journal");
+// the journal is exactly as wide as the display buttons above it
+const utilBar = document.querySelector('header .tools[aria-label="Display"]');
+new ResizeObserver(() => document.documentElement.style.setProperty("--utilw", Math.max(240, utilBar.getBoundingClientRect().width) + "px")).observe(utilBar);
 // floating panels start below the header, whatever its height after wrapping
 const placeBelowHeader = () => { const h = $("header.top"); document.documentElement.style.setProperty("--top", (h.offsetTop + h.offsetHeight + 12) + "px"); };
 new ResizeObserver(placeBelowHeader).observe($("header.top")); placeBelowHeader();
@@ -1404,8 +1450,7 @@ function tour() {
   const steps = (play ? [
     { sel: "#gl", t: "Look around", x: "Drag the view, or focus it and use the arrow keys. Pinch, scroll or use + and − to zoom." },
     { sel: "#overlay .hs:not([style*='none'])", t: "Hotspots", x: "Round buttons in the view. Blue opens information, gold is a clue, violet is a question, and teal walks you to another place." },
-    { sel: "#hud", t: "Your journey", x: "Progress, the objective and every point of interest in this scene, in one place. Tap the progress line to fold the objective away." },
-    { sel: "#poi", t: "Points of interest", x: "Choosing one turns the view to it and opens it, so you never need to hunt with the mouse." },
+    { sel: "#hud", t: "Your journal", x: "Open it for the objective, everything you have found so far, and a list of the points of interest in this scene. Choosing one turns the view to it and opens it." },
     { sel: "#ctrl", t: "Navigation bar", x: "Turn left or right, tilt up or down and zoom without dragging. The middle button takes you back to the starting view." },
     { sel: "#bA11y", t: "Display and accessibility", x: "Text size, contrast, reduced motion, larger hotspots, spoken directions and more. Your choices are remembered." },
     { sel: "#bHelp", t: "Help any time", x: "The guide and keyboard keys are here, with a button to take this tour again." },
@@ -1474,7 +1519,7 @@ $("#compass").onclick = () => { const v = scene()?.view; if (!v) return; lookAt(
 window.Panora = {
   get project() { return P; }, get current() { return cur; }, get view() { return { ...view }; },
   normalize, goScene, setMode, openProject, exportBlob, lookAt: (yaw, pitch) => lookAt({ yaw, pitch }),
-  render: () => renderAll(), save: () => autosave(),
+  render: () => renderAll(), save: () => autosave(), journal: open => journal(open),
 };
 
 /* ---------------- boot ---------------- */

@@ -42,6 +42,7 @@ async function playThrough(page, figs) {
   const plan = await proj(page);
   const byId = Object.fromEntries(plan.scenes.map(s => [s.id, s]));
   const visited = new Set(); let goalsDone = 0, quizWrongShown = false;
+  await page.evaluate(() => window.Panora.journal(true));     // the journal (points of interest) starts closed
   for (let guard = 0; guard < 40; guard++) {
     const s = byId[(await proj(page)).cur]; visited.add(s.id);
     if (figs && guard === 0) await shot(page, figs.first);
@@ -141,6 +142,7 @@ console.log("renderer:", M.renderer);
   const nave = (await proj(page)).scenes.find(s => s.name === "Nave");
   await page.evaluate(id => window.Panora.goScene(id), nave.id); await waitIdle(page);
   const q = nave.hotspots.find(h => h.type === "quiz");
+  await page.evaluate(() => window.Panora.journal(true));
   await page.click(`#poiList button[data-id="${q.id}"]`); await page.locator("#dlg.open").waitFor();
   await page.locator(`#dlg .opts button[data-i="${q.correct}"]`).focus(); await page.keyboard.press("Enter");
   check("quiz: focus stays on the chosen answer, marked correct", await page.evaluate(() => { const a = document.activeElement; return a.closest(".opts") && a.classList.contains("right") && /correct/.test(a.textContent); }));
@@ -160,10 +162,11 @@ console.log("renderer:", M.renderer);
   await page.keyboard.press("Escape");
   check("Escape closes dialog and focus returns to the page", await page.evaluate(() => !document.getElementById("dlg").classList.contains("open") && !document.activeElement.closest("#dlg") && document.activeElement !== document.body), await page.evaluate(() => document.activeElement.id || document.activeElement.tagName));
   // keyboard order in play mode
+  await page.evaluate(() => window.Panora.journal(true));
   await page.focus(".skip");
   const order = [await page.evaluate(() => document.activeElement.textContent.trim())]; for (let i = 0; i < 14; i++) { await page.keyboard.press("Tab"); order.push(await page.evaluate(() => { const a = document.activeElement; return a.closest("#poiList") ? "POI: " + a.textContent.trim() : (a.id || a.getAttribute("aria-label") || a.textContent.trim().slice(0, 40)); })); }
   M.tabOrderPlay = order;
-  check("keyboard order: skip link → viewer → hotspots → points-of-interest list", /Skip/.test(order[0]) && order.indexOf("gl") > 0 && order.findIndex(o => /^(Information|Clue|Go to)/.test(o)) > order.indexOf("gl") && order.findLastIndex(o => /^POI: /.test(o)) > order.findIndex(o => /^(Information|Clue|Go to)/.test(o)), order.join(" | "));
+  check("keyboard order: skip link → viewer → hotspots → journal → points of interest", /Skip/.test(order[0]) && order.indexOf("gl") > 0 && order.findIndex(o => /^(Information|Clue|Go to)/.test(o)) > order.indexOf("gl") && order.findLastIndex(o => /^POI: /.test(o)) > order.findIndex(o => /^(Information|Clue|Go to)/.test(o)), order.join(" | "));
   const anim = async () => page.evaluate(() => getComputedStyle(document.querySelector("#overlay .hs"), "::before").animationName);
   check("reduced motion: hotspot pulse disabled", (await anim()) === "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -228,16 +231,29 @@ console.log("renderer:", M.renderer);
   await ctx.close();
 }
 
+/* ---------- 4b. the view never shows beyond the top or bottom of a partial panorama ---------- */
+{
+  const { ctx, page } = await newPage(browser);
+  await page.goto(fileUrl(`${OUT}/trinity-mission-export.html`)); await waitReady(page); await page.click("#dlg .acts button.primary"); await waitIdle(page);
+  const r = await page.evaluate(async () => { const out = [];
+    for (const s of window.Panora.project.scenes) { await window.Panora.goScene(s.id);
+      for (const [p, f] of [[89, 100], [-89, 100], [89, 30], [-89, 30]]) { window.Panora.lookAt(0, p); const k = new KeyboardEvent("keydown", { key: f > 50 ? "-" : "+" }); for (let i = 0; i < 20; i++) document.getElementById("gl").dispatchEvent(k);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const v = window.Panora.view; out.push(Math.abs(v.pitch) + v.fov / 2 <= s.vfov / 2 + 0.01); } }
+    return out; });
+  check("tilt and zoom stay inside every photo (no smeared edges)", r.every(Boolean), `${r.filter(Boolean).length}/${r.length} extreme views inside`);
+  await ctx.close();
+}
+
 /* ---------- 5. mobile: touch layout, pinch zoom, motion button ---------- */
 {
   const { ctx, page } = await newPage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, permissions: ["accelerometer", "gyroscope", "magnetometer"] });
   await page.goto(fileUrl(`${OUT}/trinity-mission-export.html`)); await waitReady(page);
   await page.click("#dlg .acts button.primary"); await waitIdle(page);
   check("motion (gyroscope) button offered on touch devices", await page.locator("#bGyro").isVisible());
-  await page.click("#poiH"); await page.evaluate(() => document.activeElement.blur());
-  check("points-of-interest list available on phones (collapsible)", await page.locator("#poiList button").first().isVisible());
+  await page.click("#jToggle"); await page.waitForTimeout(450); await page.evaluate(() => document.activeElement.blur());
+  check("journal with points of interest opens on phones", await page.locator("#poiList button").first().isVisible());
   await shot(page, "fig17_mobile_play");
-  await page.click("#poiH");   // collapse the list again so the pinch lands on the 360° view
+  await page.click("#jToggle");   // close the journal again so the pinch lands on the 360° view
   const cdp = await ctx.newCDPSession(page);
   const box = await page.locator("#gl").boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
   const fov0 = (await page.evaluate(() => window.Panora.view)).fov;

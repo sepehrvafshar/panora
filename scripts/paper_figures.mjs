@@ -38,6 +38,7 @@ const browser = await launch();
   const n = await sceneByName(page, "Nave");
   await page.evaluate(id => window.Panora.goScene(id), n.id); await waitIdle(page);
   const q = n.hotspots.find(h => h.type === "quiz");
+  await page.evaluate(() => window.Panora.journal(true));
   await page.click(`#poiList button[data-id="${q.id}"]`); await page.locator("#dlg.open").waitFor();
   await page.click(`#dlg .opts button[data-i="${q.correct}"]`); await blur(page);
   await shot(page, "Fig4_play_quiz_correct");

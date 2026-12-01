@@ -1,6 +1,6 @@
 # Panora
 
-Open, single-file 360° heritage storytelling. `index.html` is both the editor and the player. It has no
+Open, single-file 360° heritage storytelling. **Live demo: https://panora.sepafshar.com** `index.html` is both the editor and the player. It has no
 dependencies and no build step: open it in a browser, import 360° or partial panoramas, add hotspots
 (information, clues, questions, scene links), then **Export standalone HTML** to get one file that plays
 offline, anywhere.
@@ -30,7 +30,7 @@ Ranching Heritage Center (ranchingheritage.org) and KFYO (2020–2021).
 - Keyboard and screen-reader support throughout; checked with axe-core (WCAG 2.2 AA rules) and an end-to-end
   Playwright suite (`npm run figures`, 35 checks).
 - Layout: brand and scene name on top, utilities (full screen, theme, accessibility, help) top right, a
-  journey card on the left (progress, objective, points of interest) and one navigation bar at the bottom
+  journal under them that slides open (objective, what you have found, points of interest in this scene) and one navigation bar at the bottom
   (turn, starting view, tilt, zoom, motion look) as an alternative to dragging.
 - Scene links show a forward arrow and preview their destination on hover or focus; drag and drop images or
   a project file onto the editor.
